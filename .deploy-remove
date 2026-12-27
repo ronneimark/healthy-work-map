@@ -1,0 +1,5 @@
+# Files removed from the live site on the next deploy (deploy-remove.sh, run by .cpanel.yml).
+# Deploys copy files to the server but never delete any, so a file deleted or moved in the
+# repo stays on the server until it is listed here. One path per line, relative to the site
+# folder. Safe to leave entries in: a file already gone is skipped, a file still in the repo is
+# never removed, and the live-data folders (data/, admin/private/, admin/config.php) are never touched.

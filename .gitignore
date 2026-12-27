@@ -1,0 +1,8 @@
+# Written by the live site and kept only on the server (deploys skip these too)
+data/
+admin/private/
+admin/config.php
+# junk
+.DS_Store
+*.zip
+error_log

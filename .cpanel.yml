@@ -1,0 +1,12 @@
+---
+# cPanel "Deploy HEAD Commit" copies this repository into the live site folder.
+# DEPLOYPATH is the site's folder on the server (keep the slash at the end); the cPanel account is workerpo.
+# The --exclude lines are what the live site writes to itself - a deploy never overwrites or deletes them:
+#   data/            the map's data files, rebuilt on the server by the Data Updates cards (and data/backup/)
+#   admin/private/   sign-ins (users.json), the DOL key, news, county awards, review files, caches
+#   admin/config.php the site's own settings (SETUP_CODE)
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/workerpo/public_html/healthy-work-map/
+    - /bin/rsync -av --chmod=D755,F644 --exclude='.git' --exclude='.cpanel.yml' --exclude='.gitignore' --exclude='.github' --exclude='.deploy-remove' --exclude='deploy-remove.sh' --exclude='error_log' --exclude='/data/' --exclude='/admin/private/' --exclude='/admin/config.php' ./ $DEPLOYPATH
+    - /bin/bash ./deploy-remove.sh $DEPLOYPATH

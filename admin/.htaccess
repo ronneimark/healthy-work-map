@@ -1,0 +1,14 @@
+# Only the admin pages may be opened from the browser; the pipeline, settings, sign-in code and private files may not
+<IfModule LiteSpeed>
+  RewriteEngine On
+  RewriteRule ^(sources|update)\.php$ - [E=noconntimeout:1,E=noabort:1]
+</IfModule>
+
+Options -Indexes
+<FilesMatch "^(lib|config|auth)\.php$">
+  Require all denied
+</FilesMatch>
+<IfModule mod_headers.c>
+  Header set X-Robots-Tag "noindex, nofollow"
+  Header set Cache-Control "no-store"
+</IfModule>
