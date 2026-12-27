@@ -319,8 +319,11 @@ function portal_build_wards(&$log) {
     $addr = implode(', ', array_filter([$g('ADDRESS', 'WARDOFFICEADDRESS'), trim($g('CITY') . ' ' . $g('STATE') . ' ' . $g('ZIPCODE', 'ZIP'))]));
     $web = $g('WEBSITE', 'WEBSITEURL');
     if (preg_match('/^https?:\/\//i', $web) !== 1 && $web !== '') $web = (preg_match('/^www\./i', $web) ? 'https://' : '') . $web;
+    // where the ward office is (the City services card uses it to put the office on the map)
+    $ll = null; foreach ($x as $v) if (is_string($v) && preg_match('/POINT \(([-\d.]+) ([-\d.]+)\)/', $v, $m)) { $ll = [round((float) $m[2], 6), round((float) $m[1], 6)]; break; }
+    if (!$ll && is_numeric($g('LATITUDE')) && is_numeric($g('LONGITUDE'))) $ll = [round((float) $g('LATITUDE'), 6), round((float) $g('LONGITUDE'), 6)];
     $out[$w] = array_filter(['name' => $name, 'address' => $addr, 'phone' => $g('WARDPHONE', 'PHONE'), 'email' => $g('EMAIL'), 'website' => preg_match('/^https?:\/\//i', $web) ? $web : '',
-      'cityhall' => implode(', ', array_filter([$g('CITYHALLADDRESS'), $g('CITYHALLPHONE')]))]);
+      'cityhall' => implode(', ', array_filter([$g('CITYHALLADDRESS'), $g('CITYHALLPHONE')])), 'lat' => $ll[0] ?? null, 'lon' => $ll[1] ?? null]);
   }, $log);
   if (count($out) < 40) throw new RuntimeException('The Ward Offices dataset had only ' . count($out) . ' wards; nothing was changed.');
   ksort($out, SORT_NUMERIC);

@@ -162,6 +162,27 @@ function portal_build_citysvc(&$log, $file = null) {
       if (isset($cur['sets'][$kind])) $sets[$kind] = $cur['sets'][$kind];
     }
   }
+  // ward offices: from the Ward alderpersons card's download (data/wards.json), each confirming the place at its address or a
+  // place of its own
+  $W = read_json('wards.json', []); $nw = 0; $nwIn = 0;
+  foreach ($W['wards'] ?? [] as $num => $w) {
+    $nw++;
+    $addr = strtoupper(portal_ws(explode(',', (string) ($w['address'] ?? ''))[0])); if ($addr === '') continue;
+    $pt = isset($w['lat'], $w['lon']) && is_numeric($w['lat']) ? [(float) $w['lat'], (float) $w['lon']] : (function_exists('portal_geocode') ? portal_geocode($addr) : null);
+    $k = addr_key($addr); $match = $k !== '' && !empty($P['at'][$k]) ? array_keys($P['at'][$k]) : [];
+    $ca = $pt ? portal_ca($pt[0], $pt[1]) : null;
+    if (!$ca && !$match) continue;   // (outside the map area, or not placeable)
+    $nwIn++;
+    $kk = "ward|$num"; if (isset($keyOf[$kk])) $key = $keyOf[$kk]; else { $key = 'CS-' . (++$max); $keyOf[$kk] = $key; }
+    $e = ['key' => $key, 'kind' => 'ward', 'sid' => (string) $num, 'name' => 'Ward ' . (int) $num . ' Office' . (!empty($w['name']) ? ' (Ald. ' . $w['name'] . ')' : ''), 'address' => $addr,
+      'lat' => $pt ? round($pt[0], 6) : null, 'lon' => $pt ? round($pt[1], 6) : null, 'ca' => $ca[0] ?? '', 'caName' => $ca[1] ?? '', 'naics' => portal_naics('921120'), 'match' => $match];
+    if (preg_match('/\b(\d{5})\b/', (string) ($w['address'] ?? ''), $m)) $e['zip'] = $m[1];
+    foreach (['phone' => 'phone', 'website' => 'web'] as $from => $to) if (!empty($w[$from])) $e[$to] = $w[$from];
+    $sites[] = $e;
+  }
+  if ($W) { $sets['ward'] = ['id' => 'htai-wnw4', 'title' => 'Ward Offices', 'agency' => 'Chicago City Council', 'naics' => '921120', 'n' => $nwIn, 'note' => false];
+    $lines[] = 'Ward offices (from the Ward alderpersons card\'s last download): ' . $nwIn . ' in the map area of ' . $nw . ' wards'; }
+  else $lines[] = 'Ward offices: none yet; download the Ward alderpersons card first';
   if (count($failed) === count($SETS)) throw new RuntimeException('None of the datasets could be downloaded: ' . implode(' ', $lines));
   usort($sites, fn($a, $b) => strcmp($a['kind'], $b['kind']) ?: strcmp($a['name'], $b['name']));
   portal_stage_file('citysvc', 'citysvc.json', ['source' => 'City of Chicago data portal: Fire Stations, Police Stations, CPS School Locations, Libraries, Chicago Park District buildings, Senior Centers, Community Service Centers, Workforce Centers, CDPH clinics, Warming and Cooling Centers', 'updated' => date('n/j/Y'), 'sets' => $sets, 'sites' => $sites]);

@@ -383,7 +383,7 @@ function verify_confirmed_elsewhere(array $names) {
   $cs = read_json('citysvc.json', []);
   $kw = ['fire' => '/FIRE|ENGINE|TRUCK/i', 'police' => '/POLICE|DISTRICT/i', 'school' => '/SCHOOL|ACADEMY|ELEM|HIGH|PREP|CPS/i', 'library' => '/LIBRARY|BRANCH/i',
     'park' => '/PARK|FIELD ?HOUSE|POOL|GYM|NATATORIUM/i', 'senior' => '/SENIOR|ELDER|AGING/i', 'csc' => '/COMMUNITY SERVICE|FAMILY (AND|&) SUPPORT|DFSS/i',
-    'workforce' => '/WORKFORCE|EMPLOYMENT|JOB/i', 'clinic' => '/CLINIC|HEALTH|WIC\b|CDPH/i'];
+    'workforce' => '/WORKFORCE|EMPLOYMENT|JOB/i', 'clinic' => '/CLINIC|HEALTH|WIC\b|CDPH/i', 'ward' => '/WARD|ALDERM|ALDERPERSON|ALDERWOMAN/i'];
   foreach ($cs['sites'] ?? [] as $g) {
     if (!isset($kw[$g['kind']])) continue;   // (warming and cooling centers are notes, not confirmation)
     $est = array_values(array_filter($ids($g), fn($id) => isset($names[$id])));
