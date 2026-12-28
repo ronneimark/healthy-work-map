@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261228l">
+<link rel="stylesheet" href="assets/style.css?v=20261228m">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -67,7 +67,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <!-- above the map: search, areas (phones), distance, drawing an area (computers) -->
 <div class="mapbar" id="mapbar" role="search" aria-label="Search and narrow the map">
-  <input id="sidebar-search" type="search" placeholder="Search name, address, activity" autocomplete="off" aria-label="Search establishments">
+  <input id="sidebar-search" type="search" placeholder="Search name, address, activity (OR for either)" title="Search names, addresses and business activities. Join words with OR (or |) to find places matching any of them, e.g. bakery OR tortilleria" autocomplete="off" aria-label="Search establishments; join words with OR to find any of them">
   <div class="mb-btns">
     <button type="button" class="mb-btn mb-areas" id="mb-areas" aria-haspopup="true" aria-expanded="false" aria-controls="mb-areas-pop"><span id="mb-areas-label">Areas</span> &#9662;</button>
     <button type="button" class="mb-btn" id="mb-dist" aria-haspopup="true" aria-expanded="false" aria-controls="mb-dist-pop">&#8982; <span id="mb-dist-label">Distance</span></button>
@@ -101,7 +101,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <section class="dir-main dir-view" id="dir-view" aria-label="A to Z directory" hidden>
   <div class="dir-controls">
     <label for="d-search">Search
-      <input id="d-search" type="search" placeholder="Name, address, activity or NAICS" autocomplete="off">
+      <input id="d-search" type="search" placeholder="Name, address, activity or NAICS (OR for either)" title="Join words with OR (or |) to find places matching any of them, e.g. bakery OR tortilleria" autocomplete="off">
     </label>
     <label class="dir-check" for="d-inactive"><input type="checkbox" id="d-inactive"> <span id="d-inactive-l">Include inactive</span></label>
     <div class="dir-sort-wrap"><span class="dir-sort-label" id="d-sort-label">Sort by</span>
@@ -152,7 +152,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20261228l"></script>
+<script src="assets/common.js?v=20261228m"></script>
 <script>
 (async function () {
   'use strict';
@@ -234,7 +234,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20261228l').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20261228m').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1030,7 +1030,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   // Every filter, by name. A filter with everything selected lets every establishment through, so each pass over the
   // establishments only runs the filters that are actually narrowing (FILTER_ON, worked out once per pass).
   const OKF = { sector: (r) => state.sectors.has(GL.sectorOf(r)), source: (r) => state.sources.has(GL.sourceOf(r)), dnb: (r) => !state.dnbOnly || !!r._mergent,
-    hood: (r) => !state.hood || r.NEIGHBORHOOD === state.hood, q: (r) => !state.q || r._search.includes(state.q), dist: inRange, draw: (r) => !drawnPts || inDrawn(r), naics: naicsMatch, lic: licMatch, nlrb: nlrbMatch, ccNum: ccNumMatch, ccAg: ccAgMatch, ccVal: ccValMatch, cc12: cc12Match, sbA: sbAMatch, sbR: sbRMatch, tfA: tfAMatch, tfR: tfRMatch, fdR: fdRMatch, fdT: fdTMatch, nfA: nfAMatch, nfR: nfRMatch, kcA: kcAMatch, kcR: kcRMatch, kaV: kaVMatch, kaR: kaRMatch, kaS: kaSMatch, twA: twAMatch, twR: twRMatch, osW: osWMatch, osR: osRMatch, osP: osPMatch, osK: osKMatch, itY: itYMatch, itC: itCMatch, itS: itSMatch, itD: itDMatch, bvY: bvYMatch, bvB: bvBMatch, bvC: bvCMatch, bvH: bvHMatch, lbY: lbYMatch, lbN: lbNMatch, pcY: pcYMatch, pcT: pcTMatch, pcR: pcRMatch, slY: slYMatch, slN: slNMatch, asY: asYMatch, asT: asTMatch, cfT: cfTMatch, cfS: cfSMatch, trA: trAMatch, trB: trBMatch, wnT: wnTMatch, wnY: wnYMatch, svT: svTMatch, svY: svYMatch, siT: siTMatch, siY: siYMatch, lrY: lrYMatch, lrU: lrUMatch, fwP: fwPMatch, fwY: fwYMatch, plT: plTMatch, plS: plSMatch, plD: plDMatch, uaA: uaAMatch, uaB: uaBMatch, ...Object.fromEntries(Object.keys(IDOL_KEY).map((f) => [f, idolMatch(f)])), sgS: sgSMatch, sgB: sgBMatch, skT: skTMatch, skB: skBMatch, ppA: ppAMatch, ppB: ppBMatch, epA: epAMatch, epB: epBMatch, bpY: bpYMatch, bpT: bpTMatch, pyY: pyYMatch, pyK: pyKMatch, txY: txYMatch, txO: txOMatch, txG: txGMatch, clS: clSMatch, clO: clOMatch, csK: csKMatch, csR: csRMatch, fcY: fcYMatch, fcT: fcTMatch, fcR: fcRMatch, whB: whBMatch, whR: whRMatch, whL: whLMatch, cdK: cdKMatch, cdA: cdAMatch, cdY: cdYMatch, ptK: ptKMatch, ptA: ptAMatch, ptY: ptYMatch,
+    hood: (r) => !state.hood || r.NEIGHBORHOOD === state.hood, q: (r) => !state.q || qTerms(state.q).some((t) => r._search.includes(t)), dist: inRange, draw: (r) => !drawnPts || inDrawn(r), naics: naicsMatch, lic: licMatch, nlrb: nlrbMatch, ccNum: ccNumMatch, ccAg: ccAgMatch, ccVal: ccValMatch, cc12: cc12Match, sbA: sbAMatch, sbR: sbRMatch, tfA: tfAMatch, tfR: tfRMatch, fdR: fdRMatch, fdT: fdTMatch, nfA: nfAMatch, nfR: nfRMatch, kcA: kcAMatch, kcR: kcRMatch, kaV: kaVMatch, kaR: kaRMatch, kaS: kaSMatch, twA: twAMatch, twR: twRMatch, osW: osWMatch, osR: osRMatch, osP: osPMatch, osK: osKMatch, itY: itYMatch, itC: itCMatch, itS: itSMatch, itD: itDMatch, bvY: bvYMatch, bvB: bvBMatch, bvC: bvCMatch, bvH: bvHMatch, lbY: lbYMatch, lbN: lbNMatch, pcY: pcYMatch, pcT: pcTMatch, pcR: pcRMatch, slY: slYMatch, slN: slNMatch, asY: asYMatch, asT: asTMatch, cfT: cfTMatch, cfS: cfSMatch, trA: trAMatch, trB: trBMatch, wnT: wnTMatch, wnY: wnYMatch, svT: svTMatch, svY: svYMatch, siT: siTMatch, siY: siYMatch, lrY: lrYMatch, lrU: lrUMatch, fwP: fwPMatch, fwY: fwYMatch, plT: plTMatch, plS: plSMatch, plD: plDMatch, uaA: uaAMatch, uaB: uaBMatch, ...Object.fromEntries(Object.keys(IDOL_KEY).map((f) => [f, idolMatch(f)])), sgS: sgSMatch, sgB: sgBMatch, skT: skTMatch, skB: skBMatch, ppA: ppAMatch, ppB: ppBMatch, epA: epAMatch, epB: epBMatch, bpY: bpYMatch, bpT: bpTMatch, pyY: pyYMatch, pyK: pyKMatch, txY: txYMatch, txO: txOMatch, txG: txGMatch, clS: clSMatch, clO: clOMatch, csK: csKMatch, csR: csRMatch, fcY: fcYMatch, fcT: fcTMatch, fcR: fcRMatch, whB: whBMatch, whR: whRMatch, whL: whLMatch, cdK: cdKMatch, cdA: cdAMatch, cdY: cdYMatch, ptK: ptKMatch, ptA: ptAMatch, ptY: ptYMatch,
     area: (r) => inShownArea(r), reg: (r) => state.reg.has(regOf(r)), recent: (r) => { for (const id of state.recent) if (!isRecent(id, r)) return false; return true; },
     big: (r) => { for (const id of state.big) if (!isBig(id, r)) return false; return true; },
     nrecent: (r) => { for (const id of state.notRecent) if (isRecent(id, r)) return false; return true; },
@@ -1038,6 +1038,9 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     unconf: (r) => (state.unconf > 0 ? !!r._unconfirmed : !r._unconfirmed),
     ex: (r) => { for (const [set, ex] of EXC) { const f = exKeysOf(set); if (!f) continue; const ks = f(r); for (let i = 0; i < ks.length; i++) if (ex.has(ks[i])) return false; } return true; } };
   ENV_KINDS.forEach(([, f]) => { OKF[f] = envMatch(f); });
+  // the search box: words to find, or several joined by OR (or |): a place matches any of them
+  let qLast = null, qList = [];
+  function qTerms(q) { if (q !== qLast) { qLast = q; qList = String(q || '').split(/\s+or\s+|\s*\|\s*/i).map((t) => t.trim()).filter(Boolean); if (!qList.length) qList = ['']; } return qList; }
   const OFF = { dnb: () => !state.dnbOnly, hood: () => !state.hood, q: () => !state.q, dist: () => !state.radius || !myPos, draw: () => !drawnPts, naics: () => !state.naics, lic: licAll, nlrb: nlrbAll, ccNum: ccNumAll, ccAg: ccAgAll, ccVal: ccValAll, cc12: cc12All,
     sbA: sbAAll, sbR: sbRAll, tfA: tfAAll, tfR: tfRAll, fdR: fdRAll, fdT: fdTAll, nfA: nfAAll, nfR: nfRAll, kcA: kcAAll, kcR: kcRAll, kaV: kaVAll, kaR: kaRAll, kaS: kaSAll, twA: twAAll, twR: twRAll,
     osW: () => osAll('osW'), osR: () => osAll('osR'), osP: () => osAll('osP'), osK: () => osAll('osK'), itY: () => itAll('itY'), itC: () => itAll('itC'), itS: () => itAll('itS'), itD: () => itAll('itD'), bvY: () => bvAll('bvY'), bvB: () => bvAll('bvB'), bvC: () => bvAll('bvC'), bvH: () => bvAll('bvH'), lbY: () => lbAll('lbY'), lbN: () => lbAll('lbN'), pcY: () => pcAll('pcY'), pcT: () => pcAll('pcT'), pcR: () => pcAll('pcR'), slY: () => slAll('slY'), slN: () => slAll('slN'), asY: () => asAll('asY'), asT: () => asAll('asT'), cfT: () => cfAll('cfT'), cfS: () => cfAll('cfS'), trA: () => trAll('trA'), trB: () => trAll('trB'), wnT: () => wnAll('wnT'), wnY: () => wnAll('wnY'), svT: () => svAll('svT'), svY: () => svAll('svY'), siT: () => siAll('siT'), siY: () => siAll('siY'), lrY: () => lrAll('lrY'), lrU: () => lrAll('lrU'), fwP: () => fwAll('fwP'), fwY: () => fwAll('fwY'), plT: () => plAll('plT'), plS: () => plAll('plS'), plD: () => plAll('plD'), uaA: () => uaAll('uaA'), uaB: () => uaAll('uaB'), ...Object.fromEntries(Object.keys(IDOL_KEY).map((f) => [f, () => idolAll(f)])), sgS: () => sgAll('sgS'), sgB: () => sgAll('sgB'), skT: () => skAll('skT'), skB: () => skAll('skB'), ppA: () => ppAll('ppA'), ppB: () => ppAll('ppB'), epA: () => epAll('epA'), epB: () => epAll('epB'), bpY: () => bpAll('bpY'), bpT: () => bpAll('bpT'), pyY: () => pyAll('pyY'), pyK: () => pyAll('pyK'), txY: () => txAll('txY'), txO: () => txAll('txO'), txG: () => txAll('txG'), clS: () => clAll('clS'), clO: () => clAll('clO'), csK: () => csAll('csK'), csR: () => csAll('csR'), fcY: () => fcAll('fcY'), fcT: () => fcAll('fcT'), fcR: () => fcAll('fcR'), whB: () => whAll('whB'), whR: () => whAll('whR'), whL: () => whAll('whL'), cdK: () => cdAll('cdK'), cdA: () => cdAll('cdA'), cdY: () => cdAll('cdY'), ptK: () => ptAll('ptK'), ptA: () => ptAll('ptA'), ptY: () => ptAll('ptY'),
@@ -4088,7 +4091,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   }
   function activeFilters() {
     const out = [];
-    if (state.q) out.push({ label: 'Search', value: `“${state.q}”`, clear: () => { state.q = ''; $('sidebar-search').value = ''; if ($('d-search')) $('d-search').value = ''; applyFilters(); } });
+    if (state.q) out.push({ label: 'Search', value: qTerms(state.q).map((t) => `“${t}”`).join(' or '), clear: () => { state.q = ''; $('sidebar-search').value = ''; if ($('d-search')) $('d-search').value = ''; applyFilters(); } });
     // the parts of the city: listed (not cleared from here), unless it is all of them
     if (!REGS.every((g) => state.reg.has(g))) out.push({ label: 'Parts of the city', value: MENU_REGS.filter((g) => state.reg.has(g)).map((g) => REG_NAME[g]).concat(state.reg.has('else') ? ['the rest of Chicago'] : []).join(', '), open: () => { showLegendTab('legend-ovl', true); if (document.body.classList.contains('filter-hidden') && !GL.isMobileView()) $('filter-toggle-btn').click(); } });
     if (state.hood) out.push({ label: 'Neighborhood', value: GL.titleCase(state.hood), clear: () => { state.hood = ''; applyFilters(); }, open: () => { showLegendTab('legend-ovl', true); } });
