@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261228r">
+<link rel="stylesheet" href="assets/style.css?v=20261228s">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -190,7 +190,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20261228r"></script>
+<script src="assets/common.js?v=20261228s"></script>
 <script>
 (async function () {
   'use strict';
@@ -272,7 +272,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20261228r').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20261228s').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1102,7 +1102,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       case 'ward': return [GL.clean(r.WARD)].filter(Boolean);
       case 'area': return [r['COMMUNITY AREA NAME']].filter(Boolean);
       case 'hood': return [r.NEIGHBORHOOD].filter(Boolean);
-      case 'naics': return [r['NAICS CODE'] && `${r['NAICS CODE']} ${r['NAICS TITLE'] || ''}`.trim(), r['NAICS 8-DIGIT'] && `${r['NAICS 8-DIGIT']} ${r['NAICS 8-DIGIT TITLE'] || ''}`.trim()].filter(Boolean);
+      case 'naics': return [GL.clean(r['NAICS CODE']), GL.clean(r['NAICS TITLE']), GL.clean(r['NAICS 8-DIGIT']), GL.clean(r['NAICS 8-DIGIT TITLE'])].filter(Boolean);
       case 'sector': return [r['NAICS SECTOR']].filter(Boolean);
       case 'activity': return [...qSplit(r['PRIMARY BUSINESS ACTIVITY']), r['NAICS TITLE'], ...qSplit(r.multiple_license_descriptions || r['PRIMARY LICENSE DESCRIPTION'])].filter(Boolean);
       case 'license': return qSplit(r.multiple_license_descriptions || r['PRIMARY LICENSE DESCRIPTION']);
@@ -1177,7 +1177,14 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
         case 'OR': return ev(n.a, r, f) || ev(n.b, r, f);
         case 'NOT': return !ev(n.a, r, f);
         case 'FIELD': return ev(n.a, r, n.f);
-        default: { if (n.eq) return qExact(r, f, n.t); const text = qField(r, f); return n.re ? n.re.test(text) : text.includes(n.t); }
+        default: {
+          // NAICS codes: digits match a code from its start (811 finds 8111 and 811111, never 1811); 31-33 finds a whole sector's range
+          if (f === 'naics' && !n.phrase && !n.eq) {
+            const t = n.t.replace(/\*$/, ''), m = t.match(/^(\d\d)-(\d\d)$/);
+            if (m || /^\d+$/.test(t)) { const codes = [GL.clean(r['NAICS CODE']), GL.clean(r['NAICS 8-DIGIT'])].filter(Boolean);
+              return m ? codes.some((c) => +c.slice(0, 2) >= +m[1] && +c.slice(0, 2) <= +m[2]) : codes.some((c) => c.startsWith(t)); }
+          }
+          if (n.eq) return qExact(r, f, n.t); const text = qField(r, f); return n.re ? n.re.test(text) : text.includes(n.t); }
       }
     };
     const show = (n) => n.op === 'TERM' ? (n.eq ? '=' : '') + (n.phrase || (n.eq && /\s/.test(n.t)) ? `"${n.t}${n.wild ? '*' : ''}"` : n.t + (n.wild ? '*' : '')) : n.op === 'NOT' ? 'NOT ' + show(n.a) : n.op === 'FIELD' ? (n.a.op === 'TERM' ? show(n.a) : `(${show(n.a)})`) + `[${n.f}]`
@@ -3647,7 +3654,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     if ($('qa-field').value === 'naics') {
       const t = $('qa-term').value.trim().toLowerCase(), L = qaNaicsList().filter(([c, ti]) => !t || c.startsWith(t) || ti.toLowerCase().includes(t)).slice(0, 300), box = $('qa-indexlist'); box.hidden = false;
       box.innerHTML = `<div class="qa-index-head">NAICS codes${t ? ` matching “${GL.esc(t)}”` : ''}, 2 to 8 digits, with the places under each (${L.length === 300 ? 'the first 300' : L.length.toLocaleString()}). Click one to use it.</div>` +
-        (L.length ? L.map(([c, ti, n]) => `<button type="button" class="qa-index-item qa-naics-item" data-qa-pick="${c}" data-qa-naics="1" style="margin-left:${(c.length - 2) * 6}px"><b>${c}</b> ${GL.esc(ti)} <span class="muted">${n.toLocaleString()}</span></button>`).join('') : '<span class="muted">None.</span>');
+        (L.length ? L.map(([c, ti, n]) => `<button type="button" class="qa-index-item qa-naics-item" data-qa-pick="${c}" data-qa-naics="1" style="margin-left:${(c.includes('-') ? 0 : c.length - 2) * 6}px"><b>${c}</b> ${GL.esc(ti)} <span class="muted">${n.toLocaleString()}</span></button>`).join('') : '<span class="muted">None.</span>');
       return;
     }
     const f = $('qa-field').value === 'all' ? 'name' : $('qa-field').value, t = $('qa-term').value.trim().toLowerCase(), words = !QA_ENUM.has(f);
@@ -3662,8 +3669,10 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   function qaNaicsList() {
     if (qaNaics) return qaNaics;
     const cnt = {}; data.forEach((r) => { const c = fullCode(r); for (let k = 2; k <= c.length; k++) { const p = c.slice(0, k); cnt[p] = (cnt[p] || 0) + 1; } });
-    const out = Object.entries(SECTOR_BY_2).map(([c, name]) => [c, name]);
-    Object.entries(NAICS_T).forEach(([c, t]) => out.push([c, t]));
+    // sectors by their own codes: 31-33 Manufacturing, 44-45 Retail Trade, 48-49 Transportation and Warehousing
+    Object.entries(GL.SECTOR_CODE).forEach(([name, code]) => { const [a, b] = String(code).split('-').map(Number); if (!b) return; let n = 0; for (let k = a; k <= b; k++) n += cnt[String(k)] || 0; cnt[code] = n; });
+    const out = Object.entries(GL.SECTOR_CODE).map(([name, code]) => [String(code), name]);
+    Object.entries(NAICS_T).forEach(([c, t]) => { if (c.length > 2) out.push([c, t]); });
     return (qaNaics = out.filter(([c]) => cnt[c]).sort((a, b) => a[0].localeCompare(b[0])).map(([c, t]) => [c, t, cnt[c]]));
   }
   function qaTermList() {
@@ -3682,7 +3691,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   }
   document.addEventListener('change', (e) => { if (e.target.id === 'qa-field') { qaTermList(); $('qa-indexlist').hidden = true; } });
   // a NAICS code chosen: "begins with", so the code and every more detailed code under it (it can still be changed)
-  document.addEventListener('input', (e) => { if (e.target.id === 'qa-term' && $('qa-field').value === 'naics' && /^\d{2,8}$/.test(e.target.value.trim()) && (NAICS_T[e.target.value.trim()] || SECTOR_BY_2[e.target.value.trim()])) $('qa-match').value = 'begin'; });
+  document.addEventListener('input', (e) => { if (e.target.id === 'qa-term' && $('qa-field').value === 'naics' && /^\d{2,8}$|^\d\d-\d\d$/.test(e.target.value.trim())) $('qa-match').value = 'begin'; });
   function qaOpen() {
     const p = $('q-adv'); if (!p.hidden) { p.hidden = true; return; }
     $('qa-field').innerHTML = Object.entries(Q_LABEL).map(([k, v]) => `<option value="${k}">${GL.esc(v)}</option>`).join('');
