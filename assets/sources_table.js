@@ -23,6 +23,8 @@
     ['Certified firms (MBE, WBE, VBE, BEPD, DBE, ACDBE)', 'City of Chicago, Department of Procurement Services', [['https://chicago.mwdbe.com', 'chicago.mwdbe.com (no API: the directory\'s search results, exported)']], 'cert', M.upload],
     ['Cook County bids', 'Cook County, Office of the Chief Procurement Officer', [K('32au-zaqn')], 'county', M.portal],
     ['Cook County awarded contracts and amendments', 'Cook County, Office of the Chief Procurement Officer', [K('qh8j-6k63')], 'county_awards', M.portal],
+    ['State contracts', 'Illinois Office of the Comptroller', [['https://illinoiscomptroller.gov/financial-reports-data/find-a-report/state-contracts', 'illinoiscomptroller.gov State Contracts (no API: each agency\'s contract list, read by the server)']], 'stcontracts', 'Read from the Comptroller\'s site by the server on the data updates page (team); reviewed, then accepted'],
+    ['State grants (Catalog of State Financial Assistance, GATA)', 'State of Illinois, Governor\'s Office of Management and Budget', [['https://omb.illinois.gov/public/gata/csfa/ProgramList.aspx', 'omb.illinois.gov CSFA (no API: each program\'s award list, read by the server)']], 'stgrants', 'Read from the State\'s grant catalog by the server on the data updates page (team); reviewed, then accepted'],
     ['Federal contracts and grants', 'USAspending.gov (U.S. Department of the Treasury)', ['https://api.usaspending.gov/api/v2/bulk_download/awards/'], 'usasp', 'Requested from USAspending by the server on the data updates page (team); reviewed, then accepted']
     ['Property taxes and ownership'],
     ['Property tax incentives (Classes 6b, 7, 8 and others)', 'City of Chicago, Department of Planning and Development', [C('wy5s-xrw5')], 'pta', M.portal],

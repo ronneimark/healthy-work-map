@@ -29,7 +29,7 @@ require __DIR__ . '/auth.php';
 require __DIR__ . '/verifylib.php';
 
 const DATA_FILES = ['businesses' => 'businesses.json', 'axle' => 'axle.json', 'mergent' => 'mergent.json', 'mergent_added' => 'mergent_added.json',
-  'verified' => 'verified.json', 'contacts' => 'contacts.json', 'overrides' => 'overrides.json', 'inactive' => 'inactive.json', 'nlrb' => 'nlrb.json', 'contracts' => 'contracts.json', 'env' => 'env.json', 'owners' => 'owners.json', 'sbif' => 'sbif.json', 'tif' => 'tif.json', 'food' => 'food.json', 'nof' => 'nof.json', 'tifworks' => 'tifworks.json', 'osha' => 'osha.json', 'ita' => 'ita.json', 'bldg' => 'bldg.json', 'lobby' => 'lobby.json', 'pol' => 'pol.json', 'slobby' => 'slobby.json', 'fedc' => 'fedc.json', 'asb' => 'asb.json', 'cert' => 'cert.json', 'taxex' => 'taxex.json', 'pay' => 'payments.json', 'parcels' => 'parcels.json', 'delinq' => 'delinq.json', 'permits' => 'permits.json', 'echo' => 'echo.json', 'ppp' => 'ppp.json', 'usasp' => 'usasp.json', 'tri' => 'tri.json', 'warn' => 'warn.json', 'sr311' => 'sr311.json', 'sir' => 'sir.json', 'lm20' => 'lm20.json', 'visa' => 'visa.json', 'idfpr' => 'idfpr.json', 'idfpr_zip' => 'idfpr_zip.json', 'whd' => 'whd.json', 'cdg' => 'cdg.json', 'cookcounty' => 'cookcounty.json', 'pta' => 'pta.json', 'cityland' => 'cityland.json', 'cityland_parcels' => 'cityland_parcels.json', 'citysvc' => 'citysvc.json'];
+  'verified' => 'verified.json', 'contacts' => 'contacts.json', 'overrides' => 'overrides.json', 'inactive' => 'inactive.json', 'nlrb' => 'nlrb.json', 'contracts' => 'contracts.json', 'env' => 'env.json', 'owners' => 'owners.json', 'sbif' => 'sbif.json', 'tif' => 'tif.json', 'food' => 'food.json', 'nof' => 'nof.json', 'tifworks' => 'tifworks.json', 'osha' => 'osha.json', 'ita' => 'ita.json', 'bldg' => 'bldg.json', 'lobby' => 'lobby.json', 'pol' => 'pol.json', 'slobby' => 'slobby.json', 'fedc' => 'fedc.json', 'asb' => 'asb.json', 'cert' => 'cert.json', 'taxex' => 'taxex.json', 'pay' => 'payments.json', 'parcels' => 'parcels.json', 'delinq' => 'delinq.json', 'permits' => 'permits.json', 'echo' => 'echo.json', 'ppp' => 'ppp.json', 'usasp' => 'usasp.json', 'tri' => 'tri.json', 'warn' => 'warn.json', 'sr311' => 'sr311.json', 'sir' => 'sir.json', 'lm20' => 'lm20.json', 'visa' => 'visa.json', 'idfpr' => 'idfpr.json', 'idfpr_zip' => 'idfpr_zip.json', 'whd' => 'whd.json', 'cdg' => 'cdg.json', 'cookcounty' => 'cookcounty.json', 'pta' => 'pta.json', 'cityland' => 'cityland.json', 'cityland_parcels' => 'cityland_parcels.json', 'citysvc' => 'citysvc.json', 'stgrants' => 'stgrants.json', 'stcontracts' => 'stcontracts.json'];
 const LICENSED_FILES = ['axle', 'mergent', 'mergent_added'];
 // send only the data: throw away anything PHP printed before it. Large replies go compressed when the browser accepts it
 // (the businesses file for the whole map area is tens of megabytes as plain JSON).
@@ -307,7 +307,7 @@ if ($f === 'idfpr_people') {
   while (ob_get_level()) ob_end_clean(); readfile($p); exit;
 }
 if ($f === 'sourcedates') {
-  $files = ['contracts' => 'contracts.json', 'pay' => 'payments.json', 'parcels' => 'parcels.json', 'delinq' => 'delinq.json', 'permits' => 'permits.json', 'echo' => 'echo.json', 'ppp' => 'ppp.json', 'usasp' => 'usasp.json', 'tri' => 'tri.json', 'warn' => 'warn.json', 'sr311' => 'sr311.json', 'sir' => 'sir.json', 'lm20' => 'lm20.json', 'visa' => 'visa.json', 'idfpr' => 'idfpr.json', 'idfpr_zip' => 'idfpr_zip.json', 'cityland' => 'cityland.json', 'citysvc' => 'citysvc.json', 'county' => 'cookcounty.json', 'county_awards' => 'cookcounty_award_vendors.json', 'pta' => 'pta.json',
+  $files = ['contracts' => 'contracts.json', 'pay' => 'payments.json', 'parcels' => 'parcels.json', 'delinq' => 'delinq.json', 'permits' => 'permits.json', 'echo' => 'echo.json', 'ppp' => 'ppp.json', 'usasp' => 'usasp.json', 'tri' => 'tri.json', 'warn' => 'warn.json', 'sr311' => 'sr311.json', 'sir' => 'sir.json', 'lm20' => 'lm20.json', 'visa' => 'visa.json', 'idfpr' => 'idfpr.json', 'idfpr_zip' => 'idfpr_zip.json', 'stgrants' => 'stgrants.json', 'stcontracts' => 'stcontracts.json', 'cityland' => 'cityland.json', 'citysvc' => 'citysvc.json', 'county' => 'cookcounty.json', 'county_awards' => 'cookcounty_award_vendors.json', 'pta' => 'pta.json',
     'env' => 'env.json', 'owners' => 'owners.json', 'sbif' => 'sbif.json', 'tif' => 'tif.json', 'tifworks' => 'tifworks.json', 'nof' => 'nof.json', 'food' => 'food.json', 'cdg' => 'cdg.json',
     'osha' => 'osha.json', 'ita' => 'ita.json', 'bldg' => 'bldg.json', 'lobby' => 'lobby.json', 'slobby' => 'slobby.json', 'asb' => 'asb.json', 'taxex' => 'taxex.json', 'cert' => 'cert.json',
     'fedc' => 'fedc.json', 'pol' => 'pol.json', 'whd' => 'whd.json', 'nlrb' => 'nlrb.json', 'zoning' => 'zoning_city.geojson', 'itac' => 'ita_cases.json', 'wards' => 'wards.json'];
@@ -425,7 +425,7 @@ function data_dispatch($f, $cols) {
   if (!is_file($cache) || filemtime($cache) < $srcTime || !filesize($cache)) {
     $data = $f === 'food' ? food_all() : json_decode(file_get_contents(DATA_DIR . $file), true);
     if ($f === 'warn' || $f === 'sir') unset($data['all']);
-    if ($f === 'visa' || $f === 'idfpr') { foreach ($data['sites'] as &$e) unset($e['k']); unset($e); }
+    if ($f === 'visa' || $f === 'idfpr' || $f === 'stgrants' || $f === 'stcontracts') { foreach ($data['sites'] as &$e) unset($e['k']); unset($e); }
     if ($f === 'lm20') { unset($data['review']); foreach ($data['sites'] as &$e) unset($e['k']); unset($e); }   // (every Chicago notice uploaded, kept for the next upload to add to; the map needs only those joined to places)
     $peddlers = $me ? [] : peddler_ids();
     $pubOf = array_flip(verified_public_map());   // original ID -> public ID, for verified establishments
@@ -464,7 +464,7 @@ function data_dispatch($f, $cols) {
       }
       unset($e);
       $data[$list] = array_values($data[$list]);
-    } elseif ($f === 'bldg' || $f === 'lobby' || $f === 'pol' || $f === 'slobby' || $f === 'fedc' || $f === 'asb' || $f === 'cert' || $f === 'taxex' || $f === 'parcels' || $f === 'permits' || $f === 'echo' || $f === 'ppp' || $f === 'usasp' || $f === 'tri' || $f === 'warn' || $f === 'sr311' || $f === 'sir' || $f === 'lm20' || $f === 'visa' || $f === 'idfpr') {   // (City lobbyists: the same, by organization)
+    } elseif ($f === 'bldg' || $f === 'lobby' || $f === 'pol' || $f === 'slobby' || $f === 'fedc' || $f === 'asb' || $f === 'cert' || $f === 'taxex' || $f === 'parcels' || $f === 'permits' || $f === 'echo' || $f === 'ppp' || $f === 'usasp' || $f === 'tri' || $f === 'warn' || $f === 'sr311' || $f === 'sir' || $f === 'lm20' || $f === 'visa' || $f === 'idfpr' || $f === 'stgrants' || $f === 'stcontracts') {   // (City lobbyists: the same, by organization)
       // building violations are public, shown only on places at the address: a place the visitor may see (a Data Axle or
       // Mergent listing only as its public, verified record). At an address whose only places are listings the visitor can't
       // see, each listing shows by its business name and the address alone (nothing else from Data Axle or Mergent, not even
