@@ -25,7 +25,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Check the secrets are set
         env:
@@ -50,13 +50,16 @@ jobs:
           CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
           CPANEL_REPO_ROOT: ${{ secrets.CPANEL_REPO_ROOT }}
         run: |
-          resp=$(curl -sS --fail-with-body --max-time 120 \
-            -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
-            --get "https://${CPANEL_HOST}:2083/execute/VersionControl/update" \
-            --data-urlencode "repository_root=${CPANEL_REPO_ROOT}" \
-            --data-urlencode "branch=main")
-          echo "$resp" | jq '{status, errors, messages, head: .data.last_update.identifier}' || echo "$resp"
-          [ "$(echo "$resp" | jq -r .status)" = "1" ] || { echo "::error::cPanel could not pull from GitHub"; exit 1; }
+          # GreenGeeks sometimes answers with a "One moment, please..." bot-check page instead of cPanel: when the reply
+          # isn't cPanel's JSON, wait and try again (up to 6 tries, about 3 minutes in all)
+          api() { local i r; for i in 1 2 3 4 5 6; do
+              r=$(curl -sS --max-time 120 -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" --get "https://${CPANEL_HOST}:2083/execute/$1" "${@:2}" || true)
+              if echo "$r" | jq -e 'type == "object"' >/dev/null 2>&1; then echo "$r"; return 0; fi
+              echo "Try $i: cPanel didn't answer with JSON ($(echo "$r" | grep -o '<title>[^<]*' | head -1 | sed 's/<title>//')); trying again in 30 seconds." >&2; sleep 30
+            done; echo "$r"; return 1; }
+          resp=$(api VersionControl/update --data-urlencode "repository_root=${CPANEL_REPO_ROOT}" --data-urlencode "branch=main") || true
+          echo "$resp" | jq '{status, errors, messages, head: .data.last_update.identifier}' || echo "$resp" | head -c 500
+          [ "$(echo "$resp" | jq -r .status 2>/dev/null)" = "1" ] || { echo "::error::cPanel could not pull from GitHub"; exit 1; }
 
       - name: Deploy HEAD Commit (cPanel copies the files to the live folder)
         env:
@@ -65,7 +68,12 @@ jobs:
           CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
           CPANEL_REPO_ROOT: ${{ secrets.CPANEL_REPO_ROOT }}
         run: |
-          api() { curl -sS --fail-with-body --max-time 120 -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" --get "https://${CPANEL_HOST}:2083/execute/$1" "${@:2}"; }
+          # (the same retry on GreenGeeks' bot-check page as above)
+          api() { local i r; for i in 1 2 3 4 5 6; do
+              r=$(curl -sS --max-time 120 -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" --get "https://${CPANEL_HOST}:2083/execute/$1" "${@:2}" || true)
+              if echo "$r" | jq -e 'type == "object"' >/dev/null 2>&1; then echo "$r"; return 0; fi
+              echo "Try $i: cPanel didn't answer with JSON; trying again in 30 seconds." >&2; sleep 30
+            done; echo "$r"; return 1; }
           repo() { api VersionControl/retrieve | jq --arg r "${CPANEL_REPO_ROOT%/}" '.data[] | select((.repository_root|rtrimstr("/")) == $r)'; }
 
           # Can cPanel deploy this repository right now? (It refuses if its copy has local changes.)
