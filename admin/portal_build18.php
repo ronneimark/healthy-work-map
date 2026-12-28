@@ -36,20 +36,38 @@ function portal_iwcc_months() {
   if (count($out) < 12) throw new RuntimeException('The Workers\' Compensation Commission\'s decisions page did not list its monthly indexes as expected; its page may have changed.');
   return $out;
 }
-/* step 1: the months not yet read */
+/* the year of a month on the Commission's page (from its label or its file's name) */
+function portal_iwcc_year($label, $url) { return preg_match('/\b(20\d\d)\b/', $label . ' ' . rawurldecode((string) $url), $m) ? (int) $m[1] : 0; }
+const IWCC_FROM = 2018;        // decisions before 2018 are left off the map
+const IWCC_READ_FROM = 2022;   // from 2022 on, the month's decisions are read too: where each case was heard, and its page
+/* step 1: the months to read: those not read yet, and from 2022 on those whose decisions haven't been read */
 function portal_iwcc_list() {
   $M = portal_iwcc_months(); $S = portal_iwcc_store();
-  $todo = []; foreach ($M as $u => [$label, $dec]) if (empty($S['months'][$u]['n'])) $todo[] = ['url' => $u, 'label' => $label, 'dec' => $dec];
+  $todo = [];
+  foreach ($M as $u => [$label, $dec]) {
+    $y = portal_iwcc_year($label, $u); if ($y && $y < IWCC_FROM) continue;
+    $readDec = $y >= IWCC_READ_FROM && $dec !== '';
+    if (empty($S['months'][$u]['n']) || ($readDec && empty($S['months'][$u]['v']))) $todo[] = ['url' => $u, 'label' => $label, 'dec' => $dec, 'd' => $readDec ? 1 : 0];
+  }
   write_json(portal_iwcc_cands_path(), ['when' => date('c'), 'months' => $M, 'cands' => $todo]);
-  return ['n' => count($M), 'cands' => array_map(fn($c, $i) => ['i' => $i, 'title' => $c['label']], $todo, array_keys($todo))];
+  return ['n' => count($M), 'cands' => array_map(fn($c, $i) => ['i' => $i, 'title' => $c['label'], 'd' => $c['d']], $todo, array_keys($todo))];
 }
 /* step 2: one index PDF, for the browser to read */
-function portal_iwcc_pdf($i) {
+function portal_iwcc_pdf($i, $dec = false) {
   $c = json_decode((string) @file_get_contents(portal_iwcc_cands_path()), true)['cands'][(int) $i] ?? null;
-  if (!$c) { http_response_code(404); exit; }
-  $ch = portal_st_curl($c['url']); $b = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
-  if ($b === false || $code >= 400 || substr($b, 0, 5) !== '%PDF-') { http_response_code(502); exit; }
-  header('Content-Type: application/pdf'); header('Cache-Control: no-store'); echo $b; exit;
+  $url = $c ? ($dec ? ($c['dec'] ?? '') : $c['url']) : '';
+  if ($url === '') { http_response_code(404); exit; }
+  // (a month's decisions run to tens of megabytes: passed on as they come, not held in memory)
+  @set_time_limit(600); while (ob_get_level()) ob_end_clean();
+  $first = true; $ok = true;
+  $ch = portal_st_curl($url); curl_setopt($ch, CURLOPT_RETURNTRANSFER, false); curl_setopt($ch, CURLOPT_TIMEOUT, 600);
+  curl_setopt($ch, CURLOPT_WRITEFUNCTION, function ($ch, $data) use (&$first, &$ok) {
+    if ($first) { $first = false; if (curl_getinfo($ch, CURLINFO_HTTP_CODE) >= 400 || substr($data, 0, 5) !== '%PDF-') { $ok = false; return 0; } header('Content-Type: application/pdf'); header('Cache-Control: no-store'); }
+    echo $data; flush(); return strlen($data);
+  });
+  curl_exec($ch); curl_close($ch);
+  if (!$ok || $first) http_response_code(502);
+  exit;
 }
 /* the employer's side of a case name, and what kind of case it is ("ic": Insurance Compliance) - or null */
 function portal_iwcc_parties($name) {
@@ -116,8 +134,10 @@ function portal_build_iwcc(&$log, $arg = null) {
   foreach ($CF['months'] ?? [] as $u => [$label, $dec]) { $S['months'][$u]['label'] = $label; $S['months'][$u]['dec'] = $dec; $S['months'][$u]['n'] ??= 0; }
   foreach ($R['rows'] as $row) {
     $c = $CF['cands'][(int) ($row['i'] ?? -1)] ?? null; if (!$c) continue;
-    $rows = json_decode((string) ($row['t'] ?? ''), true);
+    $R2 = json_decode((string) ($row['t'] ?? ''), true);
+    $rows = is_array($R2) && isset($R2['rows']) ? $R2['rows'] : $R2; $DEC = is_array($R2['dec'] ?? null) ? $R2['dec'] : null;
     if (!is_array($rows) || !$rows) { $failed[] = $c['label']; continue; }
+    if (!empty($c['d']) && !$DEC) { $failed[] = $c['label'] . ' (its decisions)'; }
     $n = 0;
     foreach ($rows as $x) {
       $d = strtoupper(preg_replace('/\s+/', '', (string) ($x['d'] ?? ''))); $case = strtoupper(preg_replace('/\s+/', '', (string) ($x['c'] ?? ''))); $date = portal_iwcc_date($x['f'] ?? '');
@@ -125,14 +145,25 @@ function portal_build_iwcc(&$log, $arg = null) {
       $pt = portal_iwcc_parties($x['n'] ?? ''); $n++;
       if (!isset($S['d'][$d])) $newD++;
       // the worker's name is never kept: only the employer's side of the case name
-      $S['d'][$d] = [$case, $pt ? $pt[0] : '', portal_ws($x['t'] ?? ''), $date, $c['url'], $pt ? $pt[1] : ''];
+      $old = $S['d'][$d] ?? [];
+      $v = $DEC ? (string) ($DEC[$d][1] ?? '') : ($old[6] ?? ''); $pg = $DEC ? (int) ($DEC[$d][0] ?? 0) : ($old[7] ?? 0);
+      $S['d'][$d] = [$case, $pt ? $pt[0] : '', portal_ws($x['t'] ?? ''), $date, $c['url'], $pt ? $pt[1] : '', $v, $pg];   // (6: the city where it was heard, 7: its page in the month's decisions)
     }
-    $S['months'][$c['url']]['n'] = $n; $newM++;
+    $S['months'][$c['url']]['n'] = $n; if ($DEC) $S['months'][$c['url']]['v'] = 1; $newM++;
   }
   ksort($S['d']); write_json(portal_iwcc_store_path(), $S);
   // join employers to the map
   [$P, $W] = portal_st_places(); $memo = []; $by = []; $noName = 0; $joined = 0; $ic = 0; $why = ['public' => [], 'chain' => [], 'vague' => [], 'loose' => []];
-  foreach ($S['d'] as $d => [$case, $resp, $proc, $date, $mu, $kind]) {
+  $old = 0; $away = 0; $unread = 0; $warned = 0;
+  foreach ($S['d'] as $d => $E) {
+    [$case, $resp, $proc, $date, $mu, $kind] = $E; $venue = (string) ($E[6] ?? ''); $page = (int) ($E[7] ?? 0);
+    $y = (int) substr($date, 0, 4) ?: portal_iwcc_year($S['months'][$mu]['label'] ?? '', $mu);
+    if ($y && $y < IWCC_FROM) { $old++; continue; }   // (before 2018: left off the map)
+    $warn = $y < IWCC_READ_FROM;   // (2018 to 2021: the decisions are scans, so where the case was heard can't be read)
+    if (!$warn) {   // from 2022 on: only cases heard in Chicago (the Commission's Chicago hearings are for injuries in Cook County)
+      if (empty($S['months'][$mu]['v'])) { $unread++; continue; }
+      if ($venue !== 'CHICAGO') { $away++; continue; }
+    }
     if ($resp === '') { $noName++; continue; }
     $U = strtoupper($resp);
     if (!array_key_exists($U, $memo)) {
@@ -150,10 +181,11 @@ function portal_build_iwcc(&$log, $arg = null) {
       }
     }
     if (!$memo[$U]) continue;
-    [$ids, $how, $nm] = $memo[$U]; $joined++; if ($kind === 'ic') $ic++;
+    [$ids, $how, $nm] = $memo[$U]; $joined++; if ($kind === 'ic') $ic++; if ($warn) $warned++;
     $k = implode(',', $ids);   // (one entry a place, however the indexes spelled the employer)
     if (!isset($by[$k]['date']) || $date > $by[$k]['date']) { $by[$k]['name'] = $nm; $by[$k]['date'] = $date; } $by[$k]['ids'] = $ids; $by[$k]['how'] = $how;
-    $by[$k]['cases'][] = [$d, $case, $date, $proc, $kind, $S['months'][$mu]['dec'] ?? ''];
+    $url = $S['months'][$mu]['dec'] ?? ''; if ($url !== '' && $page > 0) $url .= '#page=' . $page;
+    $by[$k]['cases'][] = [$d, $case, $date, $proc, $kind, $url, $warn ? '' : $venue, $warn ? 1 : 0];
   }
   [$keyOf, $max] = portal_keys_from('iwcc.json', 'WC', 'k');
   $sites = [];
@@ -170,6 +202,7 @@ function portal_build_iwcc(&$log, $arg = null) {
     ($newM ? number_format($newM) . ' monthly ' . ($newM === 1 ? 'index' : 'indexes') . ' read (' . number_format($newD) . ' new decisions)' : 'No new monthly index on the Commission\'s page') . '; ' . number_format(count($S['d'])) . ' decisions kept in all, from ' . number_format($months) . ' months' . ($from ? ' (' . date('M Y', strtotime($from)) . ' to ' . date('M Y', strtotime($to)) . ')' : ''),
     number_format($joined) . ' decisions name an employer whose name is one place on the map (' . number_format(count($sites)) . ' places), ' . number_format($ic) . ' of them Insurance Compliance penalty cases (employers without workers\' compensation insurance)',
     $failed ? 'Could not read: ' . implode(', ', $failed) . ' (tried again next time)' : 'Every index sent was read.',
+    'From 2022 on, only cases heard in Chicago (injuries in Cook County): ' . number_format($away) . ' decisions heard elsewhere or with no hearing city in the decision left out' . ($unread ? ', and ' . number_format($unread) . ' in months whose decisions are not read yet (read next time)' : '') . '; 2018 to 2021 (scanned decisions): ' . number_format($warned) . ' joined by the employer\'s name only, marked with a warning; ' . number_format($old) . ' decisions from before 2018 left off the map',
     'Not joined, because the index names the employer but not the worksite: ' . number_format(count($why['public'])) . ' public employers (the State, counties, cities, schools, courts and the like), ' . number_format(count($why['chain'])) . ' companies with City licenses at two or more Chicago addresses (' . implode(', ', array_slice(array_keys($why['chain']), 0, 12)) . (count($why['chain']) > 12 ? '…' : '') . '), ' . number_format(count($why['vague'])) . ' names too general to tell apart, and ' . number_format(count($why['loose'])) . ' names only like a place\'s',
     ($noName ? number_format($noName) . ' decisions\' case names could not be split into worker and employer and were left out. ' : '') . 'Only the employer\'s side of each case name is kept, never the worker\'s name.']];
 }

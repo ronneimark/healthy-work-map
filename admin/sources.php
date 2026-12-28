@@ -78,7 +78,7 @@ if (isset($_GET['iwcc_list'])) {
   try { echo json_encode(portal_iwcc_list(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); } catch (Throwable $e) { echo json_encode(['error' => $e->getMessage()]); }
   exit;
 }
-if (isset($_GET['iwcc_pdf'])) portal_iwcc_pdf($_GET['iwcc_pdf']);
+if (isset($_GET['iwcc_pdf'])) portal_iwcc_pdf($_GET['iwcc_pdf'], !empty($_GET['d']));
 if ($action) {
   check_csrf();
   if (!isset(PORTAL_SOURCES[$src]) && !($src === 'licenses' && in_array($action, ['src_edit', 'src_add'], true))) $error = 'Unknown source.';
@@ -350,7 +350,7 @@ if ($rest) $SRC_GROUPS['Other sources'] = $rest;
         <div class="row"><button type="submit" class="btn primary"><?= h($S['readButton'] ?? 'Read the decisions and preview') ?></button></div>
         <p class="muted small pdf-status" role="status" aria-live="polite"></p>
       </form>
-      <script src="../assets/pdf_rows.js?v=20261228a"></script>
+      <script src="../assets/pdf_rows.js?v=20261228b"></script>
     <?php elseif (!empty($S['fyPick'])): $fyNow = (int) date('Y') + ((int) date('n') >= 10 ? 1 : 0); ?>
       <form method="post" class="vx-form" enctype="multipart/form-data"><?= csrf_field() ?><input type="hidden" name="source" value="<?= h($k) ?>"><input type="hidden" name="action" value="fy_rows">
         <ol class="small vx-steps">

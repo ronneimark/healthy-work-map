@@ -53,6 +53,19 @@
     for (let p = 1; p <= doc.numPages; p++) { const tc = await (await doc.getPage(p)).getTextContent(); for (const i of tc.items) if (i.str.trim()) items.push({ p, x: Math.round(i.transform[4] * 10) / 10, y: Math.round(i.transform[5] * 10) / 10, s: i.str }); }
     return JSON.stringify(iwccRows(items));
   }
+  /* the Workers' Compensation Commission's month of decisions (from 2022 on, when the files have text): each decision's
+     first page and the city where the arbitrator heard the case ("...Arbitrator of the Commission, in the city of Chicago") */
+  async function decOf(pdfjs, buf, tick, nums) {   // (nums: the month's decision numbers, so a decision cited in another's text isn't taken for it)
+    const doc = await pdfjs.getDocument({ data: buf }).promise; const out = {}; let cur = null;
+    for (let p = 1; p <= doc.numPages; p++) {
+      const tc = await (await doc.getPage(p)).getTextContent(); const t = tc.items.map((i) => i.str).join(' ').replace(/\s+/g, ' ');
+      for (const m of t.matchAll(/\b(\d\d)\s?IWCC\s?0*(\d{1,4})\b/gi)) { const k = m[1] + 'IWCC' + m[2].padStart(4, '0'); if (nums && nums.size && !nums.has(k)) continue; cur = k; if (!out[cur]) out[cur] = [p, '']; break; }
+      if (cur && !out[cur][1]) { const v = t.match(/Arbitrator of the Commission,?\s+in the city of\s+([A-Za-z][A-Za-z .'-]{1,30}?)\s*,/i) || t.match(/hearing (?:was )?held before (?:Commissioner|Arbitrator)[^.]{0,60}?\s+in\s+([A-Z][A-Za-z .'-]{1,30}?),\s+Illinois/); if (v) out[cur][1] = v[1].trim().toUpperCase(); }
+      if (tick && p % 50 === 0) tick(p, doc.numPages);
+    }
+    await doc.destroy();
+    return out;
+  }
   async function textOf(pdfjs, buf) {
     const doc = await pdfjs.getDocument({ data: buf }).promise;
     const want = [...new Set([1, 2, 3, doc.numPages - 2, doc.numPages - 1, doc.numPages].filter((p) => p >= 1 && p <= doc.numPages))];
@@ -74,7 +87,15 @@
         const pdfjs = await import(PDFJS); pdfjs.GlobalWorkerOptions.workerSrc = WORKER;
         const rows = []; let done = 0, failed = 0; const todo = L.cands.slice();
         const work = async () => { while (todo.length) { const c = todo.shift();
-          try { const buf = await fetch(form.dataset.pdf + c.i, { credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }); rows.push({ i: c.i, t: form.dataset.pdfMode === 'iwcc' ? await tableOf(pdfjs, buf) : await textOf(pdfjs, buf) }); }
+          try { const buf = await fetch(form.dataset.pdf + c.i, { credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+            if (form.dataset.pdfMode === 'iwcc') {
+              const R = { rows: JSON.parse(await tableOf(pdfjs, buf)) };
+              if (c.d) {   // (and the month's decisions: where each case was heard, and its page)
+                const b2 = await fetch(form.dataset.pdf + c.i + '&d=1', { credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+                R.dec = await decOf(pdfjs, b2, (p, n) => { say.textContent = `Reading ${c.title}'s decisions: page ${p} of ${n} (${done} of ${L.cands.length} months done)… keep this page open.`; }, new Set(R.rows.map((x) => x.d).filter(Boolean)));
+              }
+              rows.push({ i: c.i, t: JSON.stringify(R) });
+            } else rows.push({ i: c.i, t: await textOf(pdfjs, buf) }); }
           catch (err) { failed++; rows.push({ i: c.i, t: '' }); }
           done++; say.textContent = `Reading ${form.dataset.pdfMode === 'iwcc' ? 'the monthly indexes' : 'the decisions'}: ${done} of ${L.cands.length}${failed ? ` (${failed} could not be read)` : ''}… keep this page open.`; } };
         await Promise.all([work(), work(), work()]);
