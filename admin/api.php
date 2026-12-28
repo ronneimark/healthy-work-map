@@ -13,6 +13,9 @@
  *   GET  api.php?action=activity      -> the team's activity review: places confirmed active or suggested inactive (editors)
  *   POST api.php  {action:"activity_mark", id, status:"active"|"suggest"|"undo", how, note, csrf}  (editors)
  *   POST api.php  {action:"save_contact", id, items:[{field,value,confidence,source}], note, csrf}  (editors only)
+ *   GET  api.php?action=wc_cases     -> workers' compensation cases the team found on the Commission's Case Docket (everyone)
+ *   POST api.php  {action:"wc_case_add", id, name, c:{case, employer, accident, filed, status, body, county, hearing, note}, csrf}  (editors)
+ *   POST api.php  {action:"wc_case_remove", uid, csrf}  (editors)
  */
 define('GL_ADMIN', 1);
 require __DIR__ . '/lib.php';
@@ -55,6 +58,29 @@ if ($action === 'save_contact' && $_SERVER['REQUEST_METHOD'] === 'POST') {
   $name = trim((string) ($body['name'] ?? $id));
   log_activity($me['email'], 'edited contacts for ' . $name . " ($id): " . count($before['items'] ?? []) . ' item(s) before, ' . count($record['items']) . ' now');
   reply(['ok' => true, 'record' => $record]);
+}
+// workers' compensation cases found on the Commission's Case Docket (admin/wccaseslib.php)
+if ($action === 'wc_cases') { require_once __DIR__ . '/wccaseslib.php'; reply(['cases' => wc_cases_for($me)]); }
+if (($action === 'wc_case_add' || $action === 'wc_case_remove') && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  require_once __DIR__ . '/wccaseslib.php';
+  if (!$canEdit) reply(['error' => 'Only signed-in Administrators and Team members can add cases.'], 403);
+  if (!hash_equals($_SESSION['csrf'] ?? '', (string) ($body['csrf'] ?? ''))) reply(['error' => 'This page has been open too long. Reload it and try again.'], 400);
+  $D = wc_cases_load();
+  if ($action === 'wc_case_remove') {
+    $uid = (string) ($body['uid'] ?? ''); $before = count($D['cases']);
+    $D['cases'] = array_values(array_filter($D['cases'], fn($c) => ($c['uid'] ?? '') !== $uid));
+    if (count($D['cases']) === $before) reply(['error' => 'That case is no longer listed.'], 404);
+    wc_cases_save($D); log_activity($me['email'], "took a workers' compensation case off a popup ($uid)"); reply(['ok' => true]);
+  }
+  $id = $realId((string) ($body['id'] ?? ''));
+  if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9-]{1,40}$/', $id)) reply(['error' => 'Unknown business.'], 400);
+  [$c, $bad] = wc_case_from(is_array($body['c'] ?? null) ? $body['c'] : []);
+  if ($bad) reply(['error' => implode('. ', $bad) . '.'], 422);
+  foreach ($D['cases'] as $x) if (($x['place'] ?? '') === $id && ($x['case'] ?? '') === $c['case']) reply(['error' => 'That case is already on this place.'], 409);
+  $c = ['uid' => bin2hex(random_bytes(6)), 'place' => $id, 'placeName' => wc_clean($body['name'] ?? '', 160)] + $c + ['by' => $me['name'] ?? $me['email'], 'at' => date('c')];
+  $D['cases'][] = $c; wc_cases_save($D);
+  log_activity($me['email'], 'added workers\' compensation case ' . $c['case'] . ' to ' . ($c['placeName'] ?: $id));
+  reply(['ok' => true, 'case' => $c]);
 }
 if ($action === 'save_business' && $_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!hash_equals($_SESSION['csrf'] ?? '', (string) ($body['csrf'] ?? ''))) reply(['error' => 'This page has been open too long. Reload it and try again.'], 400);
