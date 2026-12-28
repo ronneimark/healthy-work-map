@@ -65,6 +65,13 @@ if (isset($_GET['ds_names'])) {   // the data portals' names for the datasets on
   try { echo json_encode(portal_ds_fetch_names(portal_ds_all()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); } catch (Throwable $e) { echo '{}'; }
   exit;
 }
+// Human Rights Commission decisions: the list of decisions to read, and each one's PDF for the browser (portal_build17.php)
+if (isset($_GET['ihrc_list'])) {
+  header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
+  try { echo json_encode(portal_ihrc_list(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); } catch (Throwable $e) { echo json_encode(['error' => $e->getMessage()]); }
+  exit;
+}
+if (isset($_GET['ihrc_pdf'])) portal_ihrc_pdf($_GET['ihrc_pdf']);
 if ($action) {
   check_csrf();
   if (!isset(PORTAL_SOURCES[$src]) && !($src === 'licenses' && in_array($action, ['src_edit', 'src_add'], true))) $error = 'Unknown source.';
@@ -113,7 +120,7 @@ if ($action) {
       $flash[] = 'Saved: ' . count($pick) . ' kinds of 311 requests will be downloaded. The map changes only when you download and accept.';
     }
     // visa filings: the Chicago rows the browser read from the OFLC files on the team member's computer (assets/visa_extract.js)
-    elseif ($action === 'fy_rows' && !empty(PORTAL_SOURCES[$src]['fyPick'])) {
+    elseif ($action === 'fy_rows' && (!empty(PORTAL_SOURCES[$src]['fyPick']) || !empty(PORTAL_SOURCES[$src]['browserRead']))) {
       $u = $_FILES['rows'] ?? null;
       if (!$u || ($u['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($u['tmp_name'])) throw new RuntimeException('The rows from the files did not reach the server. Try again.');
       $keep = portal_dir() . 'upload-' . $src . '-rows.json.gz';
@@ -203,7 +210,7 @@ function src_list($k, $open) { $CS = portal_card_sources($k); ?>
 // the sources in the order of the map's filters and popups, under the same headings (any source not named here goes last)
 $SRC_GROUPS = [
   'Business details' => ['owners', 'idfpr', 'wards', 'citysvc'],
-  'Labor and Employment Relations' => ['nlrb', 'whd', 'warn', 'visa', 'lm20', 'dtla', 'idoldebar', 'idolpea'],
+  'Labor and Employment Relations' => ['nlrb', 'whd', 'ihrc', 'warn', 'visa', 'lm20', 'dtla', 'idoldebar', 'idolpea'],
   'Community and Worker Health' => ['env', 'osha', 'ita', 'itac', 'sir', 'idphnh', 'bldg', 'permits', 'echo', 'tri', 'asb', 'food', 'sr311'],
   'Grants' => ['sbif', 'tif', 'tifworks', 'nof', 'cdg', 'stgrants', 'dceoca', 'edge', 'ppp'],
   'Contracts' => ['contracts', 'pay', 'county_awards', 'county', 'stcontracts', 'usasp', 'cert'],
@@ -329,7 +336,15 @@ if ($rest) $SRC_GROUPS['Other sources'] = $rest;
       <form method="post" class="row" data-confirm="Take <?= h($S['title']) ?> off the map? Its files are kept in data/backup/portal/."><?= csrf_field() ?><input type="hidden" name="source" value="<?= h($k) ?>"><input type="hidden" name="action" value="remove"><button class="btn">Take off the map</button> <span class="muted small">Removes what is on the map now, for instance a file uploaded on the wrong card.</span></form>
     <?php endif; ?>
   <?php else: ?>
-    <?php if (!empty($S['fyPick'])): $fyNow = (int) date('Y') + ((int) date('n') >= 10 ? 1 : 0); ?>
+    <?php if (!empty($S['browserRead'])): ?>
+      <form method="post" class="vx-form" enctype="multipart/form-data" data-pdf-rows data-list="sources.php?ihrc_list=1" data-pdf="sources.php?ihrc_pdf="><?= csrf_field() ?><input type="hidden" name="source" value="<?= h($k) ?>"><input type="hidden" name="action" value="fy_rows">
+        <input type="file" name="rows" hidden>
+        <p class="small">Your browser does this part: the server lists the decisions whose respondent is a place on the map, your browser reads each one (a few hundred PDFs, several minutes; keep this page open), and the server reads the outcomes from their text.</p>
+        <div class="row"><button type="submit" class="btn primary">Read the decisions and preview</button></div>
+        <p class="muted small pdf-status" role="status" aria-live="polite"></p>
+      </form>
+      <script src="../assets/pdf_rows.js?v=20261227t"></script>
+    <?php elseif (!empty($S['fyPick'])): $fyNow = (int) date('Y') + ((int) date('n') >= 10 ? 1 : 0); ?>
       <form method="post" class="vx-form" enctype="multipart/form-data"><?= csrf_field() ?><input type="hidden" name="source" value="<?= h($k) ?>"><input type="hidden" name="action" value="fy_rows">
         <ol class="small vx-steps">
           <li>On <a href="<?= h($S['link']) ?>" target="_blank" rel="noopener">OFLC's Performance Data page</a>, download the fiscal year's files (.xlsx): the <b>LCA disclosure data</b> (one for each quarter) and <b>LCA worksites</b>; the <b>H-2B disclosure data</b> and its <b>Appendix C</b> and <b>Appendix D</b>; the <b>PERM disclosure data</b>; and the <b>prevailing wage (PW) disclosure data</b>. Any of them can be left out, and a later upload of a kind replaces only that kind for the year.</li>
