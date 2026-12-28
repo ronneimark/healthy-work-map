@@ -205,7 +205,7 @@
      then each data source with records joined to it (Data Axle and Mergent for signed-in team members only).
      sourceSummary: "City license" or "State license" when it has one, otherwise the one source, or "3 sources". */
   const SOURCE_FIELDS = [['_verified', 'Verified by the project team'], ['_nlrb', 'NLRB petitions'], ['_whd', 'Wage and Hour cases'], ['_warn', 'Layoff and closing notices'],
-    ['_visa', 'Foreign worker visas'], ['_lm20', 'Union-avoidance consultants'], ['_dtlaReg', 'Illinois Department of Labor'], ['_debar', 'Illinois Department of Labor'], ['_pea', 'Illinois Department of Labor'], ['_osha', 'OSHA inspections'], ['_ita', 'OSHA injury reports'], ['_sir', 'OSHA severe injury reports'],
+    ['_visa', 'Foreign worker visas'], ['_lm20', 'Union-avoidance consultants'], ['_dtlaReg', 'Registered temp agencies'], ['_debar', 'Debarred contractors'], ['_pea', 'Revoked employment agency licenses'], ['_osha', 'OSHA inspections'], ['_ita', 'OSHA injury reports'], ['_sir', 'OSHA severe injury reports'],
     ['_env', 'City environmental records'], ['_food', 'Food inspections'], ['_bldg', 'Building violations'], ['_permits', 'Building permits'], ['_asb', 'Asbestos and demolition notices'],
     ['_sr311', '311 complaints'], ['_echo', 'EPA facility compliance'], ['_tri', 'Toxic releases'], ['_sbif', 'Small Business Improvement Fund'], ['_tif', 'TIF-funded projects'],
     ['_tw', 'TIF Works training grants'], ['_nof', 'Neighborhood Opportunity Fund'], ['_cdg', 'Community Development Grants'], ['_ppp', 'Paycheck Protection loans'],
