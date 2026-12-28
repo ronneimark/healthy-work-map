@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261228n">
+<link rel="stylesheet" href="assets/style.css?v=20261228o">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -168,7 +168,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20261228n"></script>
+<script src="assets/common.js?v=20261228o"></script>
 <script>
 (async function () {
   'use strict';
@@ -250,7 +250,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20261228n').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20261228o').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1104,7 +1104,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     function primary() {
       const t = peek(); if (!t) return null;
       if (t.k === '(') { next(); const e = orExpr(); if (peek() && peek().k === ')') next(); return withField(e || { op: 'TRUE' }); }
-      if (t.k === 'T') { next(); if (!t.t) return withField({ op: 'TRUE' }); const wild = !t.phrase && t.t.length > 1 && t.t.endsWith('*'); const term = wild ? t.t.slice(0, -1) : t.t;
+      if (t.k === 'T') { next(); if (!t.t) return withField({ op: 'TRUE' }); const wild = t.t.length > 1 && t.t.endsWith('*'); const term = wild ? t.t.slice(0, -1) : t.t;   // (a phrase may end in * too: "metal fab*")
         return withField({ op: 'TERM', t: term, wild, phrase: !!t.phrase, re: wild ? new RegExp('(^|[^a-z0-9])' + qEsc(term)) : null }); }
       return null;
     }
@@ -1133,7 +1133,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
         default: { const text = qField(r, f); return n.re ? n.re.test(text) : text.includes(n.t); }
       }
     };
-    const show = (n) => n.op === 'TERM' ? (n.phrase ? `"${n.t}"` : n.t + (n.wild ? '*' : '')) : n.op === 'NOT' ? 'NOT ' + show(n.a) : n.op === 'FIELD' ? (n.a.op === 'TERM' ? show(n.a) : `(${show(n.a)})`) + `[${n.f}]`
+    const show = (n) => n.op === 'TERM' ? (n.phrase ? `"${n.t}${n.wild ? '*' : ''}"` : n.t + (n.wild ? '*' : '')) : n.op === 'NOT' ? 'NOT ' + show(n.a) : n.op === 'FIELD' ? (n.a.op === 'TERM' ? show(n.a) : `(${show(n.a)})`) + `[${n.f}]`
       : n.op === 'TRUE' ? '' : `${n.a.op === 'OR' && n.op === 'AND' ? '(' + show(n.a) + ')' : show(n.a)} ${n.op} ${n.b.op === 'OR' && n.op === 'AND' ? '(' + show(n.b) + ')' : show(n.b)}`;
     return { test: tree ? (r) => ev(tree, r, null) : () => true, text: tree ? show(tree) : '', bad };
   }
