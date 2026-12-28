@@ -40,6 +40,8 @@ if ($action === 'me') {
   reply($me ? ['user' => ['name' => $me['name'], 'role' => ROLES[$me['role']] ?? $me['role']], 'canEditContacts' => $canEdit, 'admin' => $isAdmin, 'canVerify' => can_see_licensed($me), 'csrf' => $_SESSION['csrf'],
     'fields' => CONTACT_FIELDS, 'confidence' => CONTACT_CONFIDENCE, 'contactHow' => CONTACT_HOW, 'overrideFields' => OVERRIDE_FIELDS, 'sectors' => SECTORS, 'licensed' => can_see_licensed($me)] : ['user' => null, 'canEditContacts' => false]);
 }
+// (everyone: the workers' compensation cases the team found on the Commission's docket)
+if ($action === 'wc_cases') { require_once __DIR__ . '/wccaseslib.php'; reply(['cases' => wc_cases_for($me)]); }
 if (!$canEdit) reply(['error' => $me ? 'Your account can\'t edit contact details.' : 'Sign in on the admin page first.'], 403);
 
 if ($action === 'contact') {
@@ -60,7 +62,6 @@ if ($action === 'save_contact' && $_SERVER['REQUEST_METHOD'] === 'POST') {
   reply(['ok' => true, 'record' => $record]);
 }
 // workers' compensation cases found on the Commission's Case Docket (admin/wccaseslib.php)
-if ($action === 'wc_cases') { require_once __DIR__ . '/wccaseslib.php'; reply(['cases' => wc_cases_for($me)]); }
 if (($action === 'wc_case_add' || $action === 'wc_case_remove') && $_SERVER['REQUEST_METHOD'] === 'POST') {
   require_once __DIR__ . '/wccaseslib.php';
   if (!$canEdit) reply(['error' => 'Only signed-in Administrators and Team members can add cases.'], 403);
