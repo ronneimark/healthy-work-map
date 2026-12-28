@@ -595,6 +595,8 @@ function portal_build_taxex(&$log, $file = null) {
     require_once __DIR__ . '/portal_county.php';
     for ($off = 0; ; $off += 10000) {
       $page = county_get(COUNTY_API_BASE . '/resource/' . PORTAL_TAXEX_ID . '.json?' . http_build_query(['$limit' => 10000, '$offset' => $off, '$order' => ':id', '$where' => "upper(property_city) = 'CHICAGO'"]));
+      // (the portal's API names some columns differently from the CSV export: year, lat, lon)
+      $page = array_map(function ($r) { foreach (['year' => 'tax_year', 'lat' => 'latitude', 'lon' => 'longitude'] as $a => $b) if (!isset($r[$b]) && isset($r[$a])) $r[$b] = $r[$a]; return $r; }, $page);
       if ($off === 0 && $page) { $miss = array_diff(array_diff($need, ['owner_name', 'class']), array_keys($page[0])); if ($miss) throw new RuntimeException('The Cook County dataset ' . PORTAL_TAXEX_ID . ' no longer has the columns the map reads (' . implode(', ', $miss) . '). The dataset\'s layout may have changed.'); }
       foreach ($page as $r) $each(array_map(fn($v) => is_array($v) ? '' : (string) $v, $r));
       portal_progress(number_format($n) . ' rows downloaded so far');
