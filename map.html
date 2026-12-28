@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261228b">
+<link rel="stylesheet" href="assets/style.css?v=20261228c">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -152,7 +152,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20261228b"></script>
+<script src="assets/common.js?v=20261228c"></script>
 <script>
 (async function () {
   'use strict';
@@ -234,7 +234,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20261228b').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20261228c').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -515,11 +515,15 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   // property tax-exempt parcels (County): the latest tax year exempt and the owner's kind
   const TX_LISTS = {
     txY: { now: 'Exempt in the latest tax year', past: 'Exempt in earlier years only', none: 'No tax-exempt parcel' },
-    txO: { gov: 'Government', other: 'Religious, charitable, educational or other', none: 'No tax-exempt parcel' } };
+    txO: { city: 'City of Chicago', cityAg: 'Chicago government agency (CHA, CPS, Park District, CTA…)', county: 'Cook County government', state: 'State of Illinois', federal: 'Federal government',
+      regional: 'Regional district (MWRD, RTA/Metra)', gov: 'Another unit of government', row: 'Public way (street, alley)', pending: 'Exempt status pending',
+      rel: 'Likely religious', edu: 'Likely educational', char: 'Likely charitable', np: 'Nonprofit, kind not stated', none: 'No tax-exempt parcel' },
+    txG: Object.assign(Object.fromEntries(Object.entries(((GL.TAXEX || {}).groups) || {}).map(([k, v]) => [k, v[0]])), { other: 'Any other owner', none: 'No tax-exempt parcel' }) };
   const TX_KEY = {
     txY: (r) => (r._taxex ? [r._taxex.latest >= ((GL.TAXEX || {}).years || [])[1] ? 'now' : 'past'] : ['none']),
-    txO: (r) => (r._taxex ? [r._taxex.gov ? 'gov' : '', r._taxex.other ? 'other' : ''].filter(Boolean) : ['none']) };
-  const TX_HEAD = { txY: 'Tax-exempt status', txO: 'Owner of the exempt parcel (any)' };
+    txO: (r) => (r._taxex ? r._taxex.kinds : ['none']),
+    txG: (r) => (r._taxex ? r._taxex.groups.map((g) => g || 'other') : ['none']) };
+  const TX_HEAD = { txY: 'Tax-exempt status', txO: 'Kind of owner (level of government, or likely religious, educational or charitable)', txG: 'Large owners (25 or more exempt parcels in Chicago)' };
   const txKeys = {};
   Object.keys(TX_LISTS).forEach((f) => { const n = {}; data.forEach((r) => TX_KEY[f](r).forEach((k) => { n[k] = (n[k] || 0) + 1; })); txKeys[f] = Object.keys(TX_LISTS[f]).filter((k) => n[k]); state[f] = new Set(txKeys[f]); });
   const txAll = (f) => txKeys[f].every((k) => state[f].has(k));

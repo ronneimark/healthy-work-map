@@ -497,25 +497,80 @@ function portal_cert_sim($a, $b) {
  * government, granted by the Illinois Department of Revenue), one row a parcel a tax year from 2022 on. Like building violations,
  * a parcel is joined to every place on the map at its address (the owner of the parcel is not necessarily the business there),
  * in the map area; an address whose only places are Data Axle or Mergent listings shows them by name and address alone.
- * data/taxex.json: {sites: [{key EX-n, match, address, latest, p: [[PIN, owner, class, [tax years], government 1/0], ...]}],
- * years: [first, last]}. An address keeps its key from one update to the next. Read from the County portal or from the dataset's
+ * data/taxex.json: {sites: [{key EX-n, match, address, latest, p: [[PIN, owner, class, [tax years], government 1/0, owner number,
+ * owner kind, owner group], ...]}], years: [first, last], groups: {group: [name, kind, parcels in Chicago]}}.
+ * The owner number is the Assessor's number for an exempt owner (one an owner: 1 the City, 2 the County, 7 the Board of
+ * Education...); it says nothing of the kind of exemption, so the owner's kind (the level of government, or religious,
+ * educational or charitable) comes from the number for the large public owners and otherwise from the owner's name (a
+ * "likely" kind). Owners with many parcels in Chicago are grouped under one clean name (portal_taxex_groups). An address keeps its key from one update to the next. Read from the County portal or from the dataset's
  * CSV export (an upload). The Assessor notes owner names have not been regularly updated since 2017. */
 const PORTAL_TAXEX_ID = 'vgzx-68gb';
 function portal_taxex_gov($o) {
   return (bool) preg_match('/\b(CITY OF|CHICAGO CITY|VILLAGE OF|COOK COUNTY|COUNTY OF|STATE OF|BOARD OF ED|BD OF ED|PARK DIST|TRANSIT AUTH|HSING AUTH|HOUSING AUTH|HOUSING ADMINISTRATION|LAND BANK|PUB BLDG|PUBLIC BUILDING|FOREST PRE|WATER RECL|RECLM DIST|SANITARY|METRO PIER|MEDICAL DIST|JR COLLEGE|CITY COLLEGES|CITYJR|SCHOOL DIST|U ?S POSTAL|UNITED STATES|U S A|USA\b|DEPT|DEPARTMENT|RTA|METRA|IL DEPT|ILL DEPT|ILLINOIS DEPT|AUTHORITY|AUTHOR\b|AUTHORTI|CHICAGO HSG|STREET$|ALLEY$|EXPRESSWAY$|UNIVERSITY OF ILLINOIS|BOARD OF TRUSTEES|CHICAGO PARK|CTA\b|PUBLIC LIBRARY|COLLEGE DISTRICT|DISTRICT \d+|U S GENERAL|GENERAL SERVICES ADM|CHICAGO STATE UNIV|NORTHEASTERN ILL|GOVERNORS STATE)\b/', strtoupper((string) $o))
     || preg_match('/^(STREET|ALLEY|EXPRESSWAY|CHICAGO|CITY|COUNTY)$/', strtoupper(trim((string) $o)));
 }
+/* the owner's kind: city, cityAg (the City's sister agencies), county, state, federal, regional, gov (another unit of
+   government), row (a public way), pending, rel, edu, char, np (a nonprofit of no stated kind) */
+const PORTAL_TAXEX_NUM = [
+  '1' => ['city', 'City of Chicago'], '22' => ['city', 'City of Chicago (Department of Transportation)'],
+  '5' => ['cityAg', 'Chicago Housing Authority'], '51' => ['cityAg', 'Chicago Housing Authority'], '7' => ['cityAg', 'Chicago Public Schools (Board of Education)'], '9' => ['cityAg', 'Chicago Park District'],
+  '10' => ['cityAg', 'Chicago Transit Authority'], '5357' => ['cityAg', 'Public Building Commission of Chicago'], '3041' => ['cityAg', 'City Colleges of Chicago'],
+  '2' => ['county', 'Cook County'], '3' => ['county', 'Housing Authority of Cook County'], '6' => ['county', 'Forest Preserves of Cook County'], '16' => ['county', 'Cook County (Highway Department)'], '25' => ['county', 'Cook County Land Bank Authority'],
+  '11' => ['state', 'State of Illinois'], '12' => ['state', 'Illinois State Toll Highway Authority'], '18' => ['state', 'Illinois Department of Transportation'], '7756' => ['state', 'University of Illinois'],
+  '4167' => ['state', 'Illinois Medical District Commission'], '4216' => ['state', 'Metropolitan Pier and Exposition Authority'],
+  '15' => ['federal', 'U.S. General Services Administration'], '7712' => ['federal', 'United States of America'], '7764' => ['federal', 'U.S. Postal Service'], '7763' => ['federal', 'U.S. Department of State'],
+  '7765' => ['federal', 'U.S. Army Corps of Engineers'], '7776' => ['federal', 'U.S. Army Corps of Engineers'],
+  '13' => ['regional', 'Metropolitan Water Reclamation District'], '4666' => ['regional', 'RTA / Metra'],
+  '14' => ['pending', 'Exempt status pending'], '6875' => ['row', 'Street'], '229' => ['row', 'Alley'], '2336' => ['row', 'Expressway'],
+  '17' => ['rel', 'Archdiocese of Chicago (Catholic Bishop of Chicago)'], '8' => ['rel', 'Archdiocese of Chicago (Catholic Bishop of Chicago)'],
+  '2012' => ['edu', 'DePaul University'], '3949' => ['edu', 'Loyola University Chicago'], '7735' => ['edu', 'University of Chicago'], '3389' => ['edu', 'Illinois Institute of Technology'],
+  '4702' => ['edu', 'North Park University'], '6468' => ['edu', 'Saint Ignatius College Prep'], '4019' => ['edu', 'Lycée Français de Chicago'],
+  '5629' => ['char', 'Rush University Medical Center'], '4809' => ['char', 'Norwegian American Hospital'], '2304' => ['char', 'Advocate Health and Hospitals'], '4422' => ['char', 'Mount Sinai Hospital'],
+  '2024' => ['edu', 'DePaul University'], '4725' => ['edu', 'North Park University'], '4791' => ['edu', 'Northwestern University'], '1741' => ['edu', 'Columbia College Chicago'], '3342' => ['edu', 'Illinois College of Optometry'],
+  '4732' => ['state', 'Northeastern Illinois University'], '495' => ['state', 'Chicago State University'], '3410' => ['state', 'Illinois Sports Facilities Authority'], '3368' => ['state', 'Illinois Department of Human Services'], '3404' => ['state', 'Illinois State Police'], '3369' => ['state', 'Illinois Department of Natural Resources'],
+  '1156' => ['cityAg', 'Chicago Public Library'], '2022' => ['city', 'City of Chicago (Department of Aviation)'], '1151' => ['city', 'City of Chicago (O\'Hare Modernization)'],
+  '7025' => ['char', 'The Salvation Army'], '937' => ['char', 'Catholic Charities'], '6319' => ['rel', 'Society of Mount Carmel (Carmelites)'], '6318' => ['rel', 'Society of Mount Carmel (Carmelites)'],
+  '20' => ['rel', 'Chicago Center for Torah and Chesed'], '1108' => ['rel', 'Chicago Center for Torah and Chesed'], '1034' => ['rel', 'Church of Jesus Christ of Latter-day Saints'],
+  '4780' => ['char', 'Northwestern Memorial Hospital'], '1265' => ['char', 'Ann & Robert H. Lurie Children\'s Hospital'], '3812' => ['char', 'Lawndale Christian Health Center'], '2606' => ['char', 'Foundation for Human Development'],
+  '7049' => ['char', 'Thorek Memorial Hospital'], '4' => ['char', 'YMCA'], '7027' => ['char', 'The Salvation Army'], '4460' => ['char', 'NeighborSpace']];
+function portal_taxex_kind($num, $name) {
+  $num = ltrim(trim((string) $num), '0'); $o = strtoupper(portal_ws($name));
+  if (isset(PORTAL_TAXEX_NUM[$num])) return PORTAL_TAXEX_NUM[$num][0];
+  if ($o === '' ) return 'np';
+  if (preg_match('/EXEMPT STATUS PENDING/', $o)) return 'pending';
+  if (preg_match('/^(STREET|STREETS|ALLEY|ALLEYS|EXPRESSWAY|EXPWY|VACATED ALLEY|PUBLIC WAY)$/', $o)) return 'row';
+  if (preg_match('/\b(UNITED STATES (OF )?AMER|UNITED STATES GOV|^U ?S (POSTAL|GOV|GEN|DEPT|ARMY|NAVY|POST)|POSTAL SERV|GENERAL SERVICES ADM|VETERANS AFFAIRS|DEPT OF VETERANS|FEDERAL (GOV|RESERVE|AVIATION))/', $o) && !preg_match('/\b(INC|CO|CORP|LLC|STEEL)\b/', $o)) return 'federal';
+  if (preg_match('/(WATER RECL|RECLM DIST|RECLAMATION DIST|SANITARY DIST|\bRTA\b|METRA|COMMUTER RAIL|\bPACE\b|SUBURBAN BUS|WATER COMM)/', $o)) return 'regional';
+  if (preg_match('/(STATE OF IL|^ST OF IL|\bIL(LINOIS)? (STATE|DEPT|DEP|ST TOLL|TOLL)|TOLL H(I)?(GH)?WAY|UNIV(ERSITY)? OF IL|BD OF TRUSTEES UNIV OF IL|CHICAGO STATE UNIV|NORTHEASTERN IL|NORTHEASTERN ILL|GOVERNORS STATE|MEDICAL DIST|PIER (&|AND) EXPO|SPORTS FAC|IL HSG DEV|IL HOUSING DEV)/', $o)) return 'state';
+  if (preg_match('/(COOK COUNTY|COUNTY OF COOK|CO OF COOK|FOREST PRE|LAND BANK)/', $o)) return 'county';
+  if (preg_match('/^(CITY OF CHICAGO|CHICAGO CITY OF|CHICAGO CITY|CITY|CHICAGO)$|^CITY OF CHGO|^CHGO CITY|CHICAGO DEPT|CITY OF CHICAGO DEPT/', $o)) return 'city';
+  if (preg_match('/(CHICAGO (HOUSING|HSING|HSG)|\bCHA\b|CHICAGO (BOARD|BD) OF ED|BOARD OF EDUCATION|BD OF ED|CHICAGO PARK DIST|CHICAGO TRANSIT|CHICAGO PUB BLDG|PUBLIC BUILDING COMM|CITY COLL|CHICAGO CITY ?JR|CHICAGO PUBLIC LIB)/', $o)) return 'cityAg';
+  if (preg_match('/(VILLAGE OF|TOWN OF|TOWNSHIP|SCHOOL DIST|SCH DIST|PARK DIST|LIBRARY DIST|FIRE PROT|HOUSING AUTH)/', $o)) return 'gov';
+  $school = '/\b(UNIV|UNIVERSITY|COLLEGE|COLL|SCHO\w*|SCH|SCHL|ACADEMY|ACAD|SEMINARY|INST OF TECH|INSTITUTE OF TECH|LYCEE|MONTESSORI|EDUCATION|EDUC|LEARNING|CHARTER|PREP|HIGH SCH|ELEMENTARY|DUGSI|YESHIVA|YESHIVAS|MESIVTA|CHEDER|BAIS YAAKOV|KOLLEL|H\.S)\b/';
+  if (preg_match($school, $o)) return 'edu';
+  if (preg_match('/\b(HOSP|HOSPITAL|HOSPITALS|MEDICAL|MED CTR|MED CT|HEALTH|HLTH|HEALTHCARE|CLINIC)\b/', $o)) return 'char';   // (a hospital, even one named for a saint)
+  if (preg_match('/\b(CHURCH|CHURCHES|CH|CHR|CHAPEL|PARISH|CATHOLIC|CATH|ARCHDIOC|ARCHDIOCESE|DIOCESE|BISHOP|TEMPLE|SYNAGOGUE|CONGREGATION|CONG|MOSQUE|MASJID|ISLAMIC|MUSLIM|TORAH|JEWISH|BAPTIST|BAPT|METHODIST|LUTHERAN|PRESBYTERIAN|PRESB|EPISCOPAL|PENTECOSTAL|APOSTOLIC|EVANGELICAL|EVANG|MINISTRY|MINISTRIES|MINISTR|MISSIONARY|MISSION|GOSPEL|TABERNACLE|CHRIST|CHRISTIAN|BIBLE|ORTHODOX|SISTERS|FATHERS|JESUIT|JESUITS|PROVINCE|KINGDOM HALL|JEHOVAH|BUDDHIST|HINDU|SIKH|GURDWARA|SHRINE|CONVENT|RECTORY|DEACONESS|SAINTS|ST JOHN|ST PAUL|ST MARY|PASTOR|REV|REVEREND|ASSEMBLY OF GOD|GOD|HOLY|ANGELS|MESSIAH|ZION|BETHEL|GRACE|FAITH|COVENANT|PROVINCE|ABBEY|FRIARS|FRIAR|BENEDICTINE|FRANCISCAN|FRANCISCANS|CARMELITE|DOMINICAN|DOMINICANS|VINCENTIAN|SALESIAN|CLARETIAN|MARIST|COV|JESUS|JEH|JEHOVAHS|SYN|IGLESIA|IGLES|7TH DAY|SEVENTH DAY|ADV|ADVENTIST|DAUGHTERS OF CHARITY|DAUGHTS|LUBAVITCH|SOKA GAKKAI|EVANGELISTIC|REVIVAL|SPIRITUAL|ASSM|MIN|MINIS|COGIC|AME|CME|UM|MB)\b/', $o)) return 'rel';
+  if (preg_match('/\b(HOSP|HOSPITAL|HOSPITALS|MEDICAL|MED CTR|MED CT|HEALTH|CLINIC|FOUNDATION|FOUND|FND|YMCA|YWCA|BOYS|GIRLS|CLUB|SERVICES|SERV|SVCS|CENTER|CENTRE|CNTR|CTR|COMMUNITY|COMM|HOUSING|HSG|HOME|HOMES|SHELTER|CHARITIES|CHARITY|CHARITABLE|ASSOCIATION|ASSN|ASSOC|SOCIETY|LEAGUE|MUSEUM|LIBRARY|ZOO|ZOOLOGICAL|ARTS|THEATER|THEATRE|NEIGHBORSPACE|HABITAT|LAND TRUST|ALLIANCE|COUNCIL|AID|RELIEF|SALVATION ARMY|NFP|NOT FOR PROFIT|NOT-FOR-PROFIT|NONPROFIT|DEVELOPMENT CORP|DEV CORP|SENIOR|ELDERLY|VETERANS|REHAB|HULL HOUSE|SETTLEMENT|HSING|HSIG|YOUTH|CHILD|CHILDRENS|CHLD|PROGRAM|ART|RED CROSS|RED CRSS|NAACP|URBAN LEAGUE|HANDICAPPED|HDCP|DISABLED|MENTAL)\b/', $o)) return 'char';
+  if (portal_taxex_gov($o) && !preg_match('/\b(INC|CO|CORP|LLC|LTD|STEEL)\b/', $o)) return 'gov';
+  return 'np';
+}
+function portal_taxex_title($s) {   // an owner name as the Assessor writes it, in title case (abbreviations and initials kept in capitals)
+  return implode(' ', array_map(fn($w) => preg_match('/^(LLC|INC|NFP|YMCA|YWCA|CHA|CTA|RTA|USA|II|III|IV|[A-Z]\.?|[A-Z]\.[A-Z]\.?.*)$/', $w) ? $w : ucfirst(strtolower($w)), preg_split('/\s+/', strtoupper(trim((string) $s)))));
+}
+const PORTAL_TAXEX_GOV_KINDS = ['city', 'cityAg', 'county', 'state', 'federal', 'regional', 'gov', 'row'];
 function portal_build_taxex(&$log, $file = null) {
   $P = portal_places_at();
   $cur = read_json('taxex.json', []);
   $keyOf = []; $max = 0;
   foreach ($cur['sites'] ?? [] as $e) { $keyOf[$e['address']] = $e['key']; if (preg_match('/^EX-(\d+)$/', $e['key'], $m)) $max = max($max, (int) $m[1]); }
-  $A = []; $n = 0; $nChi = 0; $nIn = 0; $caOf = []; $Y = [];
-  $each = function ($x) use (&$A, &$n, &$nChi, &$nIn, &$caOf, &$Y, $P) {
+  $A = []; $n = 0; $nChi = 0; $nIn = 0; $caOf = []; $Y = []; $byNum = [];
+  $each = function ($x) use (&$A, &$n, &$nChi, &$nIn, &$caOf, &$Y, &$byNum, $P) {
     $n++;
     if (strtoupper(trim($x['property_city'] ?? '')) !== 'CHICAGO') return;
     $nChi++;
     $pin = preg_replace('/\D/', '', (string) ($x['pin'] ?? '')); if ($pin === '') return; $pin = str_pad($pin, 14, '0', STR_PAD_LEFT);
+    $num = ltrim(trim((string) ($x['owner_num'] ?? '')), '0'); $yy = (int) ($x['tax_year'] ?? 0);
+    if ($num !== '') { $bn = &$byNum[$num]; $bn['p'][$pin] = 1; if ($yy >= ($bn['y'] ?? 0)) { $bn['y'] = $yy; $bn['name'] = portal_ws($x['owner_name'] ?? '', 200); } unset($bn); }   // (every Chicago parcel, to find the large owners)
     $caOf[$pin] ??= (bool) portal_ca($x['latitude'] ?? '', $x['longitude'] ?? '');
     if (!$caOf[$pin]) return;
     $nIn++;
@@ -524,11 +579,11 @@ function portal_build_taxex(&$log, $file = null) {
     $Y[$y] = 1;
     $A[$a]['k'] = $k;
     $p = &$A[$a]['p'][$pin];
-    if (!isset($p) || $y >= $p[0]) $p = [$y, portal_ws($x['owner_name'] ?? '', 200), portal_ws($x['class'] ?? ''), $p[3] ?? []];
+    if (!isset($p) || $y >= $p[0]) $p = [$y, portal_ws($x['owner_name'] ?? '', 200), portal_ws($x['class'] ?? ''), $p[3] ?? [], $num];
     $p[3][$y] = 1;
     unset($p);
   };
-  $need = ['pin', 'tax_year', 'owner_name', 'class', 'property_address', 'property_city', 'latitude', 'longitude'];
+  $need = ['pin', 'tax_year', 'owner_name', 'class', 'property_address', 'property_city', 'latitude', 'longitude'];   // (and owner_num, where the file has it)
   if ($file) {   // the dataset's CSV export
     $fh = portal_contrib_open($file);
     $head = fgetcsv($fh); if (!$head) throw new RuntimeException('The uploaded file is empty.');
@@ -548,10 +603,27 @@ function portal_build_taxex(&$log, $file = null) {
     $log[] = number_format($n) . " rows downloaded from Cook County's dataset " . PORTAL_TAXEX_ID . '.';
   }
   if (!$A) throw new RuntimeException(number_format($n) . ' rows read, ' . number_format($nIn) . ' parcels in the map area, but none at an address with a place on the map.');
-  $sites = []; $new = 0; $kept = 0; $np = 0;
+  // the large owners (25 or more exempt parcels in Chicago), each under one clean name; a few owners have two numbers
+  $groups = []; $groupOf = [];
+  foreach ($byNum as $num => $b) {
+    $cnt = count($b['p']); $known = PORTAL_TAXEX_NUM[$num] ?? null;
+    if ($cnt < 25 && !$known) continue;
+    $kind = portal_taxex_kind($num, $b['name']);
+    if (in_array($kind, ['row', 'pending'], true)) continue;
+    $name = $known ? $known[1] : portal_taxex_title($b['name']);
+    $gk = 'g' . substr(md5(strtoupper($name)), 0, 8);
+    $groupOf[$num] = $gk;
+    $groups[$gk] = [$name, $kind, ($groups[$gk][2] ?? 0) + $cnt];
+  }
+  uasort($groups, fn($a, $b) => strcasecmp($a[0], $b[0]));
+  $sites = []; $new = 0; $kept = 0; $np = 0; $K = [];
   foreach ($A as $a => $g) {
     $ps = [];
-    foreach ($g['p'] as $pin => $p) { $ys = array_map('intval', array_keys($p[3])); sort($ys); $ps[] = [(string) $pin, $p[1], $p[2], $ys, portal_taxex_gov($p[1]) ? 1 : 0]; }
+    foreach ($g['p'] as $pin => $p) {
+      $ys = array_map('intval', array_keys($p[3])); sort($ys);
+      $num = $p[4] ?? ''; $kind = portal_taxex_kind($num, $p[1]); $K[$kind] = ($K[$kind] ?? 0) + 1;
+      $ps[] = [(string) $pin, $p[1], $p[2], $ys, in_array($kind, PORTAL_TAXEX_GOV_KINDS, true) ? 1 : 0, $num, $kind, $groupOf[$num] ?? ''];
+    }
     usort($ps, fn($x, $y) => end($y[3]) <=> end($x[3]) ?: strcmp($x[0], $y[0]));
     $ids = array_keys($P['at'][$g['k']]);
     if (isset($keyOf[$a])) { $key = $keyOf[$a]; $kept++; } else { $key = 'EX-' . (++$max); $new++; }
@@ -562,14 +634,15 @@ function portal_build_taxex(&$log, $file = null) {
   usort($sites, fn($p, $q) => strcmp($p['address'], $q['address']));
   $ys = array_keys($Y); sort($ys);
   $out = ['source' => 'Cook County Assessor: Property Tax-Exempt Parcels (Cook County data portal)', 'updated' => date('n/j/Y'),
-    'years' => $ys ? [$ys[0], end($ys)] : ($cur['years'] ?? []), 'count' => ['rows' => $n, 'chicago' => $nChi, 'inArea' => $nIn], 'sites' => $sites];
+    'years' => $ys ? [$ys[0], end($ys)] : ($cur['years'] ?? []), 'count' => ['rows' => $n, 'chicago' => $nChi, 'inArea' => $nIn], 'groups' => $groups, 'sites' => $sites];
   portal_stage_file('taxex', 'taxex.json', $out);
   $own = count(array_filter($sites, fn($e) => !empty($e['own'])));
   $gone = count(array_diff(array_column($cur['sites'] ?? [], 'key'), array_column($sites, 'key')));
   $now = count(array_filter($sites, fn($e) => $e['latest'] === end($ys)));
   return ['lines' => [number_format($n) . ' rows (one a parcel a tax year), ' . number_format($nIn) . ' of them for parcels in the map area; tax years ' . ($ys ? $ys[0] . ' to ' . end($ys) : '—'),
     number_format($np) . ' exempt parcels at ' . number_format(count($sites)) . " addresses with a place on the map ($kept already on the map, $new new" . ($gone ? ", $gone no longer exempt" : '') . "), $own of them where the only places are Data Axle or Mergent listings",
-    number_format($now) . ' of the addresses have a parcel exempt in ' . (end($ys) ?: 'the latest year')]];
+    number_format($now) . ' of the addresses have a parcel exempt in ' . (end($ys) ?: 'the latest year'),
+    'Owners: ' . implode(', ', array_map(fn($k, $v) => number_format($v) . ' ' . (['city' => 'City of Chicago', 'cityAg' => 'Chicago agencies', 'county' => 'Cook County', 'state' => 'State', 'federal' => 'federal', 'regional' => 'regional districts', 'gov' => 'other governments', 'row' => 'public ways', 'pending' => 'pending', 'rel' => 'likely religious', 'edu' => 'likely educational', 'char' => 'likely charitable', 'np' => 'nonprofit, kind not stated'][$k] ?? $k), array_keys($K), $K)) . '; ' . number_format(count($groups)) . ' large owners grouped by name (25 or more exempt parcels in Chicago)' . ($byNum ? '' : ' (this file has no owner numbers, so owners are sorted by name alone)')]];
 }
 
 /* ---------------- City payments to the map's contract vendors ----------------

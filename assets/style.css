@@ -1152,7 +1152,9 @@ dialog.gl-verify .admin-sub { margin: 0 0 8px; color: #555; font-size: 13px; }
 .lb-sw-as-y26, .lb-sw-as-demo { background: #7a5c3b; } .lb-sw-as-y25, .lb-sw-as-asb { background: #a8845c; } .lb-sw-as-y23 { background: #c8aa86; } .lb-sw-as-y20 { background: #e0cdb5; } .lb-sw-as-old { background: #f1e6d8; } .lb-sw-as-none { background: #fff; }
 .lb-sw-cf-MBE, .lb-sw-cf-cur { background: #2f6f5e; } .lb-sw-cf-WBE { background: #4f9a84; } .lb-sw-cf-VBE { background: #7cb8a4; } .lb-sw-cf-BEPD { background: #a6d1c2; } .lb-sw-cf-DBE { background: #1f4a3f; } .lb-sw-cf-ACDBE { background: #cfe6dd; } .lb-sw-cf-other, .lb-sw-cf-exp { background: #b9c4c0; } .lb-sw-cf-none { background: #fff; }
 .cert-t { display: inline-block; background: #e3f0eb; color: #1f4a3f; border-radius: 3px; padding: 0 5px; margin: 1px 2px 1px 0; font-size: .92em; }
-.lb-sw-tx-now, .lb-sw-tx-gov { background: #6b5a8e; } .lb-sw-tx-past, .lb-sw-tx-other { background: #b3a6cf; } .lb-sw-tx-none { background: #fff; }
+.lb-sw-tx-now, .lb-sw-tx-gov, .lb-sw-tx-city, .lb-sw-tx-cityAg, .lb-sw-tx-county, .lb-sw-tx-state, .lb-sw-tx-federal, .lb-sw-tx-regional, .lb-sw-tx-row { background: #6b5a8e; }
+.lb-sw-tx-rel { background: #8e5a7b; } .lb-sw-tx-edu { background: #5a7b8e; } .lb-sw-tx-char { background: #7b8e5a; } .lb-sw-tx-np, .lb-sw-tx-pending { background: #b3a6cf; } [class*="lb-sw-tx-g"]:not(.lb-sw-tx-gov) { background: #9d8fbf; }
+.tx-kind { display: inline-block; font-size: 12px; padding: 0 6px; border-radius: 9px; background: #ece8f4; color: #3d3354; } .tx-kind-rel { background: #f3e6ee; } .tx-kind-edu { background: #e4edf3; } .tx-kind-char { background: #edf2e4; } .lb-sw-tx-past, .lb-sw-tx-other { background: #b3a6cf; } .lb-sw-tx-none { background: #fff; }
 .pay-sum { margin: 4px 0 2px; } .cc-paid { color: #1f4a3f; }
 .lb-sw-py-p0, .lb-sw-py-ct { background: #1f6f8b; } .lb-sw-py-p1, .lb-sw-py-dv { background: #4f97b0; } .lb-sw-py-p2 { background: #8cbccd; } .lb-sw-py-old { background: #c8dee6; } .lb-sw-py-none { background: #fff; }
 .pay-h { font-weight: 600; margin: 8px 0 2px; } .pay-row { margin: 2px 0; } .pay-years { display: flex; flex-wrap: wrap; gap: 2px 12px; }
