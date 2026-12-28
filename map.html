@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261228i">
+<link rel="stylesheet" href="assets/style.css?v=20261228j">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -152,7 +152,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20261228i"></script>
+<script src="assets/common.js?v=20261228j"></script>
 <script>
 (async function () {
   'use strict';
@@ -234,7 +234,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20261228i').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20261228j').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -2386,7 +2386,6 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     ['Labor and Employment Relations'],
     ['nlrb', 'NLRB petitions', ['nlrb'], anyOf('nlrb'), { recent: true }, { big: true }, 'a petition filed in the past 24 months', 'a union won (certified) in the past 24 months'],
     ['lr', 'Union-Avoidance Consultants (OLMS)', ['lrY', 'lrU'], anyOf('lrY'), { recent: true }, { big: true }, 'a consultant report filed in the past 24 months', 'two or more consultant reports in the past 5 years'],
-    ['wc', 'Workers\' Compensation Decisions (State)', ['wcK'], anyOf('wcK'), { recent: true }, { big: true }, 'a decision in the past 24 months', 'an Insurance Compliance case (no workers\' compensation insurance)'],
     ['hr', 'Human Rights Commission Decisions (State)', ['hrK'], anyOf('hrK'), { recent: true }, { big: true }, 'a decision in the past 24 months', 'a decision finding discrimination or harassment'],
     ['dt', 'Temp Agency Registration (State)', ['dtK'], anyOf('dtK'), null, null, '', ''],
     ['dq', 'Debarred Contractors (State)', ['dqK'], anyOf('dqK'), null, null, '', ''],
@@ -2400,6 +2399,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       : [f, label, [f], anyOf(f), { recent: true }, null, `an environmental ${one} in the past 24 months`, ''])),
     ['os', 'OSHA inspections', ['osW', 'osR', 'osP', 'osK'], anyOf('osR'), { recent: true }, { big: true }, 'inspected in the past 24 months', 'a willful or repeat violation in an inspection in the past 24 months'],
     ['it', 'OSHA injury reports', ['itY', 'itC', 'itS', 'itD'], anyOf('itY'), { recent: true }, { big: true }, 'a report for a year ending in the past 24 months', 'a death or a case with days away from work in a report for a year ending in the past 24 months'],
+    ['wc', 'Workers\' Compensation Decisions (State)', ['wcK'], anyOf('wcK'), { recent: true }, { big: true }, 'a decision in the past 24 months', 'an Insurance Compliance case (no workers\' compensation insurance)'],
     ['nh', 'Nursing Home Violations (State)', ['nhK'], anyOf('nhK'), { recent: true }, { big: true }, 'a survey with violations in the past 24 months', 'a type AA or A violation in the past 24 months'],
     ['si', 'Severe Injury Reports (OSHA)', ['siT', 'siY'], anyOf('siT'), { recent: true }, { big: true }, 'a severe injury report in the past 24 months', 'an amputation or the loss of an eye in the past 24 months'],
     ['bv', 'Building violations (City)', ['bvY', 'bvB', 'bvC', 'bvH'], anyOf('bvY'), { recent: true }, { big: true }, 'a building violation, or a hearing on one, in the past 24 months', '5 or more building violations in the past 24 months'],
