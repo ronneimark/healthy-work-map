@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261228f">
+<link rel="stylesheet" href="assets/style.css?v=20261228g">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -152,7 +152,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20261228f"></script>
+<script src="assets/common.js?v=20261228g"></script>
 <script>
 (async function () {
   'use strict';
@@ -234,7 +234,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20261228f').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20261228g').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -614,7 +614,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   // the Illinois Department of Labor's lists, each a filter of its own, named for the kind of record: temp agency
   // registration (or a temporary help service not found on the list), public works debarment, revoked agency licenses
   const IDOL_F = {
-    eo: { at: 'labor', title: 'Nonprofit and Labor Organizations (IRS)', head: 'Kind of organization', lists: { union: 'Labor union', benefit: 'Employee benefit fund (health, welfare, pension, training)', workforce: 'Workforce or employment program', rights: 'Worker center, civil or immigrant rights, legal aid', bizassoc: 'Business league or chamber of commerce', c3: 'Other charity (501(c)(3))', other: 'Other tax-exempt organization', none: 'No IRS record' }, key: (r) => (r._irs ? r._irs.kinds : ['none']),
+    eo: { at: 'labor', title: 'Tax-Exempt Organizations (IRS)', head: 'Kind of organization', lists: { union: 'Labor union', benefit: 'Employee benefit fund (health, welfare, pension, training)', workforce: 'Workforce or employment program', rights: 'Worker center, civil or immigrant rights, legal aid', bizassoc: 'Business league or chamber of commerce', c3: 'Other charity (501(c)(3))', other: 'Other tax-exempt organization', none: 'No IRS record' }, key: (r) => (r._irs ? r._irs.kinds : ['none']),
       note: 'Organizations the IRS recognizes as tax-exempt, joined to the place of their name at their address; labor unions, employee benefit funds, workforce programs, worker centers and rights groups, and business leagues in the map area are places of their own where the map had none. Details are in the popup, under Labor and Employment Relations.',
       tip: ['IRS records of tax-exempt organizations at this place: labor unions, employee benefit funds, workforce programs, worker centers and rights groups, business leagues and chambers, charities, with their revenue and assets.', 'Internal Revenue Service: Exempt Organizations Business Master File (Illinois).', 'Refreshed monthly by the IRS; updated by an administrator.'] },
     wc: { at: 'health', title: 'Workers\' Compensation Decisions (State)', head: 'Kind of case', lists: { ic: 'Insurance Compliance penalty case (no workers\' comp insurance)', claim: 'Worker\'s claim decided by the Commission', none: 'No decision' }, key: (r) => (r._iwcc ? [...(r._iwcc.ic ? ['ic'] : []), ...(r._iwcc.n > r._iwcc.ic ? ['claim'] : [])] : ['none']),
@@ -2386,7 +2386,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     ['Labor and Employment Relations'],
     ['nlrb', 'NLRB petitions', ['nlrb'], anyOf('nlrb'), { recent: true }, { big: true }, 'a petition filed in the past 24 months', 'a union won (certified) in the past 24 months'],
     ['lr', 'Union-Avoidance Consultants (OLMS)', ['lrY', 'lrU'], anyOf('lrY'), { recent: true }, { big: true }, 'a consultant report filed in the past 24 months', 'two or more consultant reports in the past 5 years'],
-    ['eo', 'Nonprofit and Labor Organizations (IRS)', ['eoK'], anyOf('eoK'), null, { big: true }, '', 'a labor union, employee benefit fund, workforce program or rights group'],
+    ['eo', 'Tax-Exempt Organizations (IRS)', ['eoK'], anyOf('eoK'), null, { big: true }, '', 'a labor union, employee benefit fund, workforce program or rights group'],
     ['wc', 'Workers\' Compensation Decisions (State)', ['wcK'], anyOf('wcK'), { recent: true }, { big: true }, 'a decision in the past 24 months', 'an Insurance Compliance case (no workers\' compensation insurance)'],
     ['hr', 'Human Rights Commission Decisions (State)', ['hrK'], anyOf('hrK'), { recent: true }, { big: true }, 'a decision in the past 24 months', 'a decision finding discrimination or harassment'],
     ['dt', 'Temp Agency Registration (State)', ['dtK'], anyOf('dtK'), null, null, '', ''],
