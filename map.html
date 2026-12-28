@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261228m">
+<link rel="stylesheet" href="assets/style.css?v=20261228n">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -66,8 +66,24 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 </aside>
 
 <!-- above the map: search, areas (phones), distance, drawing an area (computers) -->
+<div id="q-help" class="q-help" hidden role="dialog" aria-label="Search tips">
+  <button type="button" class="q-help-x" data-q-help aria-label="Close">&times;</button>
+  <h3>Search tips</h3>
+  <table>
+    <tr><td><code>bakery pilsen</code></td><td>Both words (words side by side are joined by AND). A word also matches inside longer words: <i>bake</i> finds <i>bakery</i>.</td></tr>
+    <tr><td><code>bakery OR tortilleria</code></td><td>Either word. <code>|</code> works too: <code>bakery | tortilleria</code>.</td></tr>
+    <tr><td><code>bakery NOT grocery</code></td><td>The first without the second. A minus works too: <code>bakery -grocery</code>.</td></tr>
+    <tr><td><code>(bakery OR panaderia) NOT grocery</code></td><td>Parentheses group terms. Without them, NOT binds first, then AND, then OR.</td></tr>
+    <tr><td><code>"auto body"</code></td><td>The words together, in that order.</td></tr>
+    <tr><td><code>weld*</code></td><td>Words beginning with it: <i>weld, welder, welding</i>.</td></tr>
+    <tr><td><code>bakery[name]</code></td><td>Only in one field. A tag also follows a phrase or parentheses: <code>(bakery OR panaderia)[name]</code>.</td></tr>
+  </table>
+  <p><b>Fields:</b> <code>[name]</code> business and legal names, <code>[legal]</code> legal name, <code>[address]</code>, <code>[zip]</code>, <code>[area]</code> community area, <code>[hood]</code> neighborhood, <code>[naics]</code> industry code and title, <code>[activity]</code> business activity and license descriptions, <code>[license]</code> City licenses, <code>[source]</code> the data sources a place is found in (<code>osha[source]</code>, <code>"wage and hour"[source]</code>).</p>
+  <p><b>Examples:</b> <code>(weld* OR "metal fab*") 60623[zip]</code> · <code>restaurant[activity] AND osha[source]</code> · <code>(warehouse OR logistics) NOT amazon</code></p>
+</div>
 <div class="mapbar" id="mapbar" role="search" aria-label="Search and narrow the map">
-  <input id="sidebar-search" type="search" placeholder="Search name, address, activity (OR for either)" title="Search names, addresses and business activities. Join words with OR (or |) to find places matching any of them, e.g. bakery OR tortilleria" autocomplete="off" aria-label="Search establishments; join words with OR to find any of them">
+  <input id="sidebar-search" type="search" placeholder="Search: bakery OR tortilleria, &quot;auto body&quot;, 60623[zip]…" title="Search names, addresses and activities. AND, OR, NOT, parentheses, &quot;phrases&quot;, word* and [field] tags work as in PubMed; see Search tips." autocomplete="off" aria-label="Search establishments (AND, OR, NOT, quotes, word*, [field] tags)">
+  <button type="button" class="mb-btn q-help-btn" data-q-help aria-expanded="false" aria-controls="q-help" title="How to search">Search tips</button>
   <div class="mb-btns">
     <button type="button" class="mb-btn mb-areas" id="mb-areas" aria-haspopup="true" aria-expanded="false" aria-controls="mb-areas-pop"><span id="mb-areas-label">Areas</span> &#9662;</button>
     <button type="button" class="mb-btn" id="mb-dist" aria-haspopup="true" aria-expanded="false" aria-controls="mb-dist-pop">&#8982; <span id="mb-dist-label">Distance</span></button>
@@ -101,7 +117,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <section class="dir-main dir-view" id="dir-view" aria-label="A to Z directory" hidden>
   <div class="dir-controls">
     <label for="d-search">Search
-      <input id="d-search" type="search" placeholder="Name, address, activity or NAICS (OR for either)" title="Join words with OR (or |) to find places matching any of them, e.g. bakery OR tortilleria" autocomplete="off">
+      <input id="d-search" type="search" placeholder="bakery OR tortilleria, &quot;auto body&quot;, 60623[zip]…" title="AND, OR, NOT, parentheses, &quot;phrases&quot;, word* and [field] tags work as in PubMed; see Search tips." autocomplete="off"> <button type="button" class="popup-linkbtn" data-q-help aria-controls="q-help">Search tips</button>
     </label>
     <label class="dir-check" for="d-inactive"><input type="checkbox" id="d-inactive"> <span id="d-inactive-l">Include inactive</span></label>
     <div class="dir-sort-wrap"><span class="dir-sort-label" id="d-sort-label">Sort by</span>
@@ -152,7 +168,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20261228m"></script>
+<script src="assets/common.js?v=20261228n"></script>
 <script>
 (async function () {
   'use strict';
@@ -234,7 +250,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20261228m').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20261228n').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1030,7 +1046,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   // Every filter, by name. A filter with everything selected lets every establishment through, so each pass over the
   // establishments only runs the filters that are actually narrowing (FILTER_ON, worked out once per pass).
   const OKF = { sector: (r) => state.sectors.has(GL.sectorOf(r)), source: (r) => state.sources.has(GL.sourceOf(r)), dnb: (r) => !state.dnbOnly || !!r._mergent,
-    hood: (r) => !state.hood || r.NEIGHBORHOOD === state.hood, q: (r) => !state.q || qTerms(state.q).some((t) => r._search.includes(t)), dist: inRange, draw: (r) => !drawnPts || inDrawn(r), naics: naicsMatch, lic: licMatch, nlrb: nlrbMatch, ccNum: ccNumMatch, ccAg: ccAgMatch, ccVal: ccValMatch, cc12: cc12Match, sbA: sbAMatch, sbR: sbRMatch, tfA: tfAMatch, tfR: tfRMatch, fdR: fdRMatch, fdT: fdTMatch, nfA: nfAMatch, nfR: nfRMatch, kcA: kcAMatch, kcR: kcRMatch, kaV: kaVMatch, kaR: kaRMatch, kaS: kaSMatch, twA: twAMatch, twR: twRMatch, osW: osWMatch, osR: osRMatch, osP: osPMatch, osK: osKMatch, itY: itYMatch, itC: itCMatch, itS: itSMatch, itD: itDMatch, bvY: bvYMatch, bvB: bvBMatch, bvC: bvCMatch, bvH: bvHMatch, lbY: lbYMatch, lbN: lbNMatch, pcY: pcYMatch, pcT: pcTMatch, pcR: pcRMatch, slY: slYMatch, slN: slNMatch, asY: asYMatch, asT: asTMatch, cfT: cfTMatch, cfS: cfSMatch, trA: trAMatch, trB: trBMatch, wnT: wnTMatch, wnY: wnYMatch, svT: svTMatch, svY: svYMatch, siT: siTMatch, siY: siYMatch, lrY: lrYMatch, lrU: lrUMatch, fwP: fwPMatch, fwY: fwYMatch, plT: plTMatch, plS: plSMatch, plD: plDMatch, uaA: uaAMatch, uaB: uaBMatch, ...Object.fromEntries(Object.keys(IDOL_KEY).map((f) => [f, idolMatch(f)])), sgS: sgSMatch, sgB: sgBMatch, skT: skTMatch, skB: skBMatch, ppA: ppAMatch, ppB: ppBMatch, epA: epAMatch, epB: epBMatch, bpY: bpYMatch, bpT: bpTMatch, pyY: pyYMatch, pyK: pyKMatch, txY: txYMatch, txO: txOMatch, txG: txGMatch, clS: clSMatch, clO: clOMatch, csK: csKMatch, csR: csRMatch, fcY: fcYMatch, fcT: fcTMatch, fcR: fcRMatch, whB: whBMatch, whR: whRMatch, whL: whLMatch, cdK: cdKMatch, cdA: cdAMatch, cdY: cdYMatch, ptK: ptKMatch, ptA: ptAMatch, ptY: ptYMatch,
+    hood: (r) => !state.hood || r.NEIGHBORHOOD === state.hood, q: (r) => !state.q || qQuery(state.q).test(r), dist: inRange, draw: (r) => !drawnPts || inDrawn(r), naics: naicsMatch, lic: licMatch, nlrb: nlrbMatch, ccNum: ccNumMatch, ccAg: ccAgMatch, ccVal: ccValMatch, cc12: cc12Match, sbA: sbAMatch, sbR: sbRMatch, tfA: tfAMatch, tfR: tfRMatch, fdR: fdRMatch, fdT: fdTMatch, nfA: nfAMatch, nfR: nfRMatch, kcA: kcAMatch, kcR: kcRMatch, kaV: kaVMatch, kaR: kaRMatch, kaS: kaSMatch, twA: twAMatch, twR: twRMatch, osW: osWMatch, osR: osRMatch, osP: osPMatch, osK: osKMatch, itY: itYMatch, itC: itCMatch, itS: itSMatch, itD: itDMatch, bvY: bvYMatch, bvB: bvBMatch, bvC: bvCMatch, bvH: bvHMatch, lbY: lbYMatch, lbN: lbNMatch, pcY: pcYMatch, pcT: pcTMatch, pcR: pcRMatch, slY: slYMatch, slN: slNMatch, asY: asYMatch, asT: asTMatch, cfT: cfTMatch, cfS: cfSMatch, trA: trAMatch, trB: trBMatch, wnT: wnTMatch, wnY: wnYMatch, svT: svTMatch, svY: svYMatch, siT: siTMatch, siY: siYMatch, lrY: lrYMatch, lrU: lrUMatch, fwP: fwPMatch, fwY: fwYMatch, plT: plTMatch, plS: plSMatch, plD: plDMatch, uaA: uaAMatch, uaB: uaBMatch, ...Object.fromEntries(Object.keys(IDOL_KEY).map((f) => [f, idolMatch(f)])), sgS: sgSMatch, sgB: sgBMatch, skT: skTMatch, skB: skBMatch, ppA: ppAMatch, ppB: ppBMatch, epA: epAMatch, epB: epBMatch, bpY: bpYMatch, bpT: bpTMatch, pyY: pyYMatch, pyK: pyKMatch, txY: txYMatch, txO: txOMatch, txG: txGMatch, clS: clSMatch, clO: clOMatch, csK: csKMatch, csR: csRMatch, fcY: fcYMatch, fcT: fcTMatch, fcR: fcRMatch, whB: whBMatch, whR: whRMatch, whL: whLMatch, cdK: cdKMatch, cdA: cdAMatch, cdY: cdYMatch, ptK: ptKMatch, ptA: ptAMatch, ptY: ptYMatch,
     area: (r) => inShownArea(r), reg: (r) => state.reg.has(regOf(r)), recent: (r) => { for (const id of state.recent) if (!isRecent(id, r)) return false; return true; },
     big: (r) => { for (const id of state.big) if (!isBig(id, r)) return false; return true; },
     nrecent: (r) => { for (const id of state.notRecent) if (isRecent(id, r)) return false; return true; },
@@ -1038,9 +1054,91 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     unconf: (r) => (state.unconf > 0 ? !!r._unconfirmed : !r._unconfirmed),
     ex: (r) => { for (const [set, ex] of EXC) { const f = exKeysOf(set); if (!f) continue; const ks = f(r); for (let i = 0; i < ks.length; i++) if (ex.has(ks[i])) return false; } return true; } };
   ENV_KINDS.forEach(([, f]) => { OKF[f] = envMatch(f); });
-  // the search box: words to find, or several joined by OR (or |): a place matches any of them
-  let qLast = null, qList = [];
-  function qTerms(q) { if (q !== qLast) { qLast = q; qList = String(q || '').split(/\s+or\s+|\s*\|\s*/i).map((t) => t.trim()).filter(Boolean); if (!qList.length) qList = ['']; } return qList; }
+  /* the search box: a small query language in the spirit of PubMed's
+       words           all of them (bakery pilsen = bakery AND pilsen); a word matches inside longer words
+       AND, OR, NOT    and parentheses: (bakery OR tortilleria) NOT grocery; | for OR, a leading - for NOT
+       "a phrase"      the words together, in that order
+       word*           words beginning with it (bak* = bakery, bakeries, baked)
+       term[field]     only in that field, also after a phrase or a parenthesis: (bakery OR panaderia)[name]
+     Fields: name, legal, address, zip, area (community area), hood (neighborhood), naics, activity, license, source. */
+  const Q_FIELDS = { name: 'name', ti: 'name', title: 'name', legal: 'legal', address: 'address', ad: 'address', addr: 'address', zip: 'zip',
+    area: 'area', ca: 'area', community: 'area', hood: 'hood', neighborhood: 'hood', nb: 'hood', naics: 'naics', industry: 'naics', activity: 'activity', act: 'activity',
+    license: 'license', lic: 'license', source: 'source', src: 'source', sources: 'source', all: 'all' };
+  function qField(r, f) {
+    if (!f || f === 'all') return r._search || '';
+    const c = r._sf || (r._sf = {});
+    if (c[f] != null) return c[f];
+    const j = (a) => a.filter(Boolean).join(' ').toLowerCase();
+    return (c[f] = f === 'name' ? j([r._name, GL.clean(r['LEGAL NAME']), ...(r._merged || []).map((m) => m.name)])
+      : f === 'legal' ? j([GL.clean(r['LEGAL NAME'])])
+      : f === 'address' ? j([r.ADDRESS, r.CITY])
+      : f === 'zip' ? j([r['ZIP CODE']])
+      : f === 'area' ? j([r['COMMUNITY AREA NAME'], r['COMMUNITY AREA']])
+      : f === 'hood' ? j([r.NEIGHBORHOOD])
+      : f === 'naics' ? j([r['NAICS CODE'], r['NAICS TITLE'], r['NAICS 8-DIGIT'], r['NAICS 8-DIGIT TITLE'], r['NAICS SECTOR']])
+      : f === 'activity' ? j([r['PRIMARY BUSINESS ACTIVITY'], r['NAICS TITLE'], r['NAICS 8-DIGIT TITLE'], r.multiple_license_descriptions, r['PRIMARY LICENSE DESCRIPTION']])
+      : f === 'license' ? j([r.multiple_license_descriptions, r['PRIMARY LICENSE DESCRIPTION'], r.multiple_licenses, r['PRIMARY LICENSE CODE']])
+      : f === 'source' ? j(GL.sourcesOf ? GL.sourcesOf(r) : [])
+      : r._search || '');
+  }
+  const qEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function qCompile(q) {
+    // tokens: ( ) OR AND NOT [field] "phrase" word
+    const toks = []; let i = 0; const s = String(q || '');
+    while (i < s.length) {
+      const ch = s[i];
+      if (/\s/.test(ch)) { i++; continue; }
+      if (ch === '(' || ch === ')') { toks.push({ k: ch }); i++; continue; }
+      if (ch === '|') { toks.push({ k: 'OR' }); i++; continue; }
+      if (ch === '[') { const e = s.indexOf(']', i); const name = s.slice(i + 1, e < 0 ? s.length : e).trim().toLowerCase(); toks.push({ k: 'F', f: Q_FIELDS[name] || null, raw: name }); i = e < 0 ? s.length : e + 1; continue; }
+      if (ch === '"') { const e = s.indexOf('"', i + 1); toks.push({ k: 'T', t: s.slice(i + 1, e < 0 ? s.length : e).replace(/\s+/g, ' ').trim().toLowerCase(), phrase: true }); i = e < 0 ? s.length : e + 1; continue; }
+      if (ch === '-' && i + 1 < s.length && !/[\s-]/.test(s[i + 1]) && (i === 0 || /[\s(]/.test(s[i - 1]))) { toks.push({ k: 'NOT' }); i++; continue; }
+      let j = i; while (j < s.length && !/[\s()"[|]/.test(s[j])) j++;
+      const w = s.slice(i, j); i = j;
+      const up = w.toUpperCase();
+      if (up === 'AND' || up === 'OR' || up === 'NOT') toks.push({ k: up }); else toks.push({ k: 'T', t: w.toLowerCase() });
+    }
+    let p = 0; const bad = [];
+    const peek = () => toks[p], next = () => toks[p++];
+    const withField = (n) => { while (peek() && peek().k === 'F') { const f = next(); if (!f.f) bad.push(`[${f.raw}]`); else n = { op: 'FIELD', f: f.f, a: n }; } return n; };
+    function primary() {
+      const t = peek(); if (!t) return null;
+      if (t.k === '(') { next(); const e = orExpr(); if (peek() && peek().k === ')') next(); return withField(e || { op: 'TRUE' }); }
+      if (t.k === 'T') { next(); if (!t.t) return withField({ op: 'TRUE' }); const wild = !t.phrase && t.t.length > 1 && t.t.endsWith('*'); const term = wild ? t.t.slice(0, -1) : t.t;
+        return withField({ op: 'TERM', t: term, wild, phrase: !!t.phrase, re: wild ? new RegExp('(^|[^a-z0-9])' + qEsc(term)) : null }); }
+      return null;
+    }
+    function notExpr() { if (peek() && peek().k === 'NOT') { next(); const a = notExpr(); return a ? { op: 'NOT', a } : null; } return primary(); }
+    function andExpr() {
+      let a = notExpr();
+      for (;;) {
+        const t = peek(); if (!t || t.k === 'OR' || t.k === ')') break;
+        if (t.k === 'AND') next();
+        else if (t.k === 'F') { next(); continue; }   // (a field tag with nothing before it)
+        const b = notExpr(); if (!b) { if (peek() && !['OR', ')'].includes(peek().k)) next(); continue; }
+        a = a ? { op: 'AND', a, b } : b;
+      }
+      return a;
+    }
+    function orExpr() { let a = andExpr(); while (peek() && peek().k === 'OR') { next(); const b = andExpr(); if (b) a = a ? { op: 'OR', a, b } : b; } return a; }
+    let tree = null;
+    while (p < toks.length) { const e = orExpr(); if (e) tree = tree ? { op: 'AND', a: tree, b: e } : e; if (peek() && peek().k === ')') next(); }
+    const ev = (n, r, f) => {
+      switch (n.op) {
+        case 'TRUE': return true;
+        case 'AND': return ev(n.a, r, f) && ev(n.b, r, f);
+        case 'OR': return ev(n.a, r, f) || ev(n.b, r, f);
+        case 'NOT': return !ev(n.a, r, f);
+        case 'FIELD': return ev(n.a, r, n.f);
+        default: { const text = qField(r, f); return n.re ? n.re.test(text) : text.includes(n.t); }
+      }
+    };
+    const show = (n) => n.op === 'TERM' ? (n.phrase ? `"${n.t}"` : n.t + (n.wild ? '*' : '')) : n.op === 'NOT' ? 'NOT ' + show(n.a) : n.op === 'FIELD' ? (n.a.op === 'TERM' ? show(n.a) : `(${show(n.a)})`) + `[${n.f}]`
+      : n.op === 'TRUE' ? '' : `${n.a.op === 'OR' && n.op === 'AND' ? '(' + show(n.a) + ')' : show(n.a)} ${n.op} ${n.b.op === 'OR' && n.op === 'AND' ? '(' + show(n.b) + ')' : show(n.b)}`;
+    return { test: tree ? (r) => ev(tree, r, null) : () => true, text: tree ? show(tree) : '', bad };
+  }
+  let qLast = null, qC = null;
+  function qQuery(q) { if (q !== qLast) { qLast = q; qC = qCompile(q); } return qC; }
   const OFF = { dnb: () => !state.dnbOnly, hood: () => !state.hood, q: () => !state.q, dist: () => !state.radius || !myPos, draw: () => !drawnPts, naics: () => !state.naics, lic: licAll, nlrb: nlrbAll, ccNum: ccNumAll, ccAg: ccAgAll, ccVal: ccValAll, cc12: cc12All,
     sbA: sbAAll, sbR: sbRAll, tfA: tfAAll, tfR: tfRAll, fdR: fdRAll, fdT: fdTAll, nfA: nfAAll, nfR: nfRAll, kcA: kcAAll, kcR: kcRAll, kaV: kaVAll, kaR: kaRAll, kaS: kaSAll, twA: twAAll, twR: twRAll,
     osW: () => osAll('osW'), osR: () => osAll('osR'), osP: () => osAll('osP'), osK: () => osAll('osK'), itY: () => itAll('itY'), itC: () => itAll('itC'), itS: () => itAll('itS'), itD: () => itAll('itD'), bvY: () => bvAll('bvY'), bvB: () => bvAll('bvB'), bvC: () => bvAll('bvC'), bvH: () => bvAll('bvH'), lbY: () => lbAll('lbY'), lbN: () => lbAll('lbN'), pcY: () => pcAll('pcY'), pcT: () => pcAll('pcT'), pcR: () => pcAll('pcR'), slY: () => slAll('slY'), slN: () => slAll('slN'), asY: () => asAll('asY'), asT: () => asAll('asT'), cfT: () => cfAll('cfT'), cfS: () => cfAll('cfS'), trA: () => trAll('trA'), trB: () => trAll('trB'), wnT: () => wnAll('wnT'), wnY: () => wnAll('wnY'), svT: () => svAll('svT'), svY: () => svAll('svY'), siT: () => siAll('siT'), siY: () => siAll('siY'), lrY: () => lrAll('lrY'), lrU: () => lrAll('lrU'), fwP: () => fwAll('fwP'), fwY: () => fwAll('fwY'), plT: () => plAll('plT'), plS: () => plAll('plS'), plD: () => plAll('plD'), uaA: () => uaAll('uaA'), uaB: () => uaAll('uaB'), ...Object.fromEntries(Object.keys(IDOL_KEY).map((f) => [f, () => idolAll(f)])), sgS: () => sgAll('sgS'), sgB: () => sgAll('sgB'), skT: () => skAll('skT'), skB: () => skAll('skB'), ppA: () => ppAll('ppA'), ppB: () => ppAll('ppB'), epA: () => epAll('epA'), epB: () => epAll('epB'), bpY: () => bpAll('bpY'), bpT: () => bpAll('bpT'), pyY: () => pyAll('pyY'), pyK: () => pyAll('pyK'), txY: () => txAll('txY'), txO: () => txAll('txO'), txG: () => txAll('txG'), clS: () => clAll('clS'), clO: () => clAll('clO'), csK: () => csAll('csK'), csR: () => csAll('csR'), fcY: () => fcAll('fcY'), fcT: () => fcAll('fcT'), fcR: () => fcAll('fcR'), whB: () => whAll('whB'), whR: () => whAll('whR'), whL: () => whAll('whL'), cdK: () => cdAll('cdK'), cdA: () => cdAll('cdA'), cdY: () => cdAll('cdY'), ptK: () => ptAll('ptK'), ptA: () => ptAll('ptA'), ptY: () => ptAll('ptY'),
@@ -3441,6 +3539,8 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   document.querySelectorAll('.sb-toggle [data-sort]').forEach((b) => b.addEventListener('click', () => {
     state.sort = b.dataset.sort; document.querySelectorAll('.sb-toggle [data-sort]').forEach((x) => x.classList.toggle('active', x === b)); renderSidebar(); }));
   setTimeout(() => distStatus(), 0);
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-q-help]'); if (!b) return; const h = $('q-help'); h.hidden = !h.hidden; document.querySelectorAll('[data-q-help][aria-expanded]').forEach((x) => x.setAttribute('aria-expanded', String(!h.hidden))); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('q-help').hidden) $('q-help').hidden = true; });
   let searchT; $('sidebar-search').addEventListener('input', (e) => { clearTimeout(searchT); searchT = setTimeout(() => { state.q = e.target.value.trim().toLowerCase(); applyFilters(); }, 150); });
 
   /* The two side columns fold away (desktop), giving their width to the map. Folded, each leaves a labeled tab on the
@@ -4091,7 +4191,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   }
   function activeFilters() {
     const out = [];
-    if (state.q) out.push({ label: 'Search', value: qTerms(state.q).map((t) => `“${t}”`).join(' or '), clear: () => { state.q = ''; $('sidebar-search').value = ''; if ($('d-search')) $('d-search').value = ''; applyFilters(); } });
+    if (state.q) out.push({ label: 'Search', value: (qQuery(state.q).text || state.q) + (qQuery(state.q).bad.length ? ` (unknown field ${qQuery(state.q).bad.join(', ')} ignored)` : ''), clear: () => { state.q = ''; $('sidebar-search').value = ''; if ($('d-search')) $('d-search').value = ''; applyFilters(); } });
     // the parts of the city: listed (not cleared from here), unless it is all of them
     if (!REGS.every((g) => state.reg.has(g))) out.push({ label: 'Parts of the city', value: MENU_REGS.filter((g) => state.reg.has(g)).map((g) => REG_NAME[g]).concat(state.reg.has('else') ? ['the rest of Chicago'] : []).join(', '), open: () => { showLegendTab('legend-ovl', true); if (document.body.classList.contains('filter-hidden') && !GL.isMobileView()) $('filter-toggle-btn').click(); } });
     if (state.hood) out.push({ label: 'Neighborhood', value: GL.titleCase(state.hood), clear: () => { state.hood = ''; applyFilters(); }, open: () => { showLegendTab('legend-ovl', true); } });

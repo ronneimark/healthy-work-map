@@ -1340,3 +1340,13 @@ button.unconf-key .legend-cat-count { margin-left: auto; }
 .wcf-form .wcf-note { flex-basis: 100%; }
 .wcf-form p { flex-basis: 100%; margin: 0; }
 .wcf-add > summary { cursor: pointer; font-size: 13px; font-weight: 600; margin: 4px 0; }
+
+.q-help-btn { white-space: nowrap; }
+.q-help { position: fixed; z-index: 1200; top: calc(var(--banner-h) + var(--mapbar-h) + 6px); left: calc(var(--filter-w) + 12px); width: min(620px, calc(100vw - 24px)); max-height: 70vh; overflow: auto;
+  background: #fff; border: 1px solid #ccc; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.18); padding: 12px 16px; font-size: 13px; line-height: 1.4; }
+.q-help h3 { margin: 0 0 8px; font-size: 15px; }
+.q-help table { border-collapse: collapse; width: 100%; } .q-help td { padding: 4px 6px; vertical-align: top; border-top: 1px solid #eee; } .q-help td:first-child { white-space: nowrap; }
+.q-help code { background: #f3f3f6; padding: 0 4px; border-radius: 3px; font-size: 12px; }
+.q-help-x { position: absolute; top: 6px; right: 8px; border: 0; background: none; font-size: 20px; cursor: pointer; line-height: 1; }
+body.filter-hidden .q-help { left: 12px; }
+@media (max-width: 760px) { .q-help { left: 12px; top: calc(var(--banner-h) + 96px); } }
