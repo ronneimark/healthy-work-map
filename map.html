@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261228c">
+<link rel="stylesheet" href="assets/style.css?v=20261228d">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -152,7 +152,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20261228c"></script>
+<script src="assets/common.js?v=20261228d"></script>
 <script>
 (async function () {
   'use strict';
@@ -234,7 +234,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20261228c').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20261228d').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -517,7 +517,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     txY: { now: 'Exempt in the latest tax year', past: 'Exempt in earlier years only', none: 'No tax-exempt parcel' },
     txO: { city: 'City of Chicago', cityAg: 'Chicago government agency (CHA, CPS, Park District, CTA…)', county: 'Cook County government', state: 'State of Illinois', federal: 'Federal government',
       regional: 'Regional district (MWRD, RTA/Metra)', gov: 'Another unit of government', row: 'Public way (street, alley)', pending: 'Exempt status pending',
-      rel: 'Likely religious', edu: 'Likely educational', char: 'Likely charitable', np: 'Nonprofit, kind not stated', none: 'No tax-exempt parcel' },
+      rel: 'Religious (IRS record, or likely by name)', edu: 'Educational (IRS record, or likely by name)', char: 'Charitable (IRS record, or likely by name)', np: 'Other nonprofit, or kind not stated', none: 'No tax-exempt parcel' },
     txG: Object.assign(Object.fromEntries(Object.entries(((GL.TAXEX || {}).groups) || {}).map(([k, v]) => [k, v[0]])), { other: 'Any other owner', none: 'No tax-exempt parcel' }) };
   const TX_KEY = {
     txY: (r) => (r._taxex ? [r._taxex.latest >= ((GL.TAXEX || {}).years || [])[1] ? 'now' : 'past'] : ['none']),
@@ -614,6 +614,9 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   // the Illinois Department of Labor's lists, each a filter of its own, named for the kind of record: temp agency
   // registration (or a temporary help service not found on the list), public works debarment, revoked agency licenses
   const IDOL_F = {
+    eo: { at: 'labor', title: 'Nonprofit and Labor Organizations (IRS)', head: 'Kind of organization', lists: { union: 'Labor union', benefit: 'Employee benefit fund (health, welfare, pension, training)', workforce: 'Workforce or employment program', rights: 'Worker center, civil or immigrant rights, legal aid', bizassoc: 'Business league or chamber of commerce', c3: 'Other charity (501(c)(3))', other: 'Other tax-exempt organization', none: 'No IRS record' }, key: (r) => (r._irs ? r._irs.kinds : ['none']),
+      note: 'Organizations the IRS recognizes as tax-exempt, joined to the place of their name at their address; labor unions, employee benefit funds, workforce programs, worker centers and rights groups, and business leagues in the map area are places of their own where the map had none. Details are in the popup, under Labor and Employment Relations.',
+      tip: ['IRS records of tax-exempt organizations at this place: labor unions, employee benefit funds, workforce programs, worker centers and rights groups, business leagues and chambers, charities, with their revenue and assets.', 'Internal Revenue Service: Exempt Organizations Business Master File (Illinois).', 'Refreshed monthly by the IRS; updated by an administrator.'] },
     wc: { at: 'health', title: 'Workers\' Compensation Decisions (State)', head: 'Kind of case', lists: { ic: 'Insurance Compliance penalty case (no workers\' comp insurance)', claim: 'Worker\'s claim decided by the Commission', none: 'No decision' }, key: (r) => (r._iwcc ? [...(r._iwcc.ic ? ['ic'] : []), ...(r._iwcc.n > r._iwcc.ic ? ['claim'] : [])] : ['none']),
       note: 'Commission-level decisions of the Illinois Workers\' Compensation Commission naming an employer whose name is one place on the map: appeals of workers\' injury claims, and the State\'s cases against employers without workers\' compensation insurance. Details are in the popup, under Community and Worker Health.',
       tip: ['Commission-level decisions of the Illinois Workers\' Compensation Commission naming this place as the employer: workers\' injury claims decided on appeal, and Insurance Compliance cases against employers without workers\' compensation insurance.', 'Illinois Workers\' Compensation Commission: Commission-level decisions.', 'Decisions since 2014. Refreshed by an administrator.'] },
@@ -992,6 +995,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     ca: (r) => !!r._dca && r._dca.status === 'short',
     hr: (r) => !!r._ihrc && r._ihrc.found > 0,
     wc: (r) => !!r._iwcc && r._iwcc.ic > 0,
+    eo: (r) => !!r._irs && r._irs.w.some((w) => w !== 'bizassoc'),
     ed: (r) => !!r._edge && r._edge.ag.reduce((t, a) => t + (since24(a[0]) ? a[4] || 0 : 0), 0) >= 1e6,
     nh: (r) => !!r._nh && r._nh.cases.some((c) => since24(c[1]) && (c[3] || []).some((v) => v[0] === 'AA' || v[0] === 'A')),
     sg: (r) => !!r._stg && r._stg.aw.reduce((t, a) => t + (since24(a[5]) ? a[7] || 0 : 0), 0) >= 1e6,
@@ -2349,7 +2353,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     foldLabels();
   }
   // the other data sources in three groups, each under its own heading (in the lower window)
-  const DATA_GROUPS = [['Business Licenses', ['lic', 'pl']], ['City Services', ['cs']], ['Labor and Employment Relations', ['nlrb', 'lr', 'wh', 'hr', 'dt', 'dq', 'ea', 'wn', 'fw']], ['Community and Worker Health', ['envE', 'envC', 'envI', 'envP', 'os', 'it', 'wc', 'si', 'nh', 'bv', 'bp', 'ep', 'tr', 'sv', 'as', 'fd']],
+  const DATA_GROUPS = [['Business Licenses', ['lic', 'pl']], ['City Services', ['cs']], ['Labor and Employment Relations', ['nlrb', 'lr', 'wh', 'hr', 'eo', 'dt', 'dq', 'ea', 'wn', 'fw']], ['Community and Worker Health', ['envE', 'envC', 'envI', 'envP', 'os', 'it', 'wc', 'si', 'nh', 'bv', 'bp', 'ep', 'tr', 'sv', 'as', 'fd']],
     ['Grants', ['sb', 'tf', 'cd', 'tw', 'nf', 'sg', 'ed', 'ca', 'pp']], ['Contracts', ['cc', 'py', 'ka', 'kc', 'sk', 'ua', 'cf']], ['Property Taxes and Ownership', ['pt', 'tx', 'cl']], ['Lobbying and contributions', ['lb', 'sl', 'pc', 'fc']], ['News', ['nw']], ['Licensed business databases (team only)', ['da', 'mg']]];
   function groupDataSources() {
     const pane = $('legend-data'); if (!pane) return;
@@ -2382,6 +2386,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     ['Labor and Employment Relations'],
     ['nlrb', 'NLRB petitions', ['nlrb'], anyOf('nlrb'), { recent: true }, { big: true }, 'a petition filed in the past 24 months', 'a union won (certified) in the past 24 months'],
     ['lr', 'Union-Avoidance Consultants (OLMS)', ['lrY', 'lrU'], anyOf('lrY'), { recent: true }, { big: true }, 'a consultant report filed in the past 24 months', 'two or more consultant reports in the past 5 years'],
+    ['eo', 'Nonprofit and Labor Organizations (IRS)', ['eoK'], anyOf('eoK'), null, { big: true }, '', 'a labor union, employee benefit fund, workforce program or rights group'],
     ['wc', 'Workers\' Compensation Decisions (State)', ['wcK'], anyOf('wcK'), { recent: true }, { big: true }, 'a decision in the past 24 months', 'an Insurance Compliance case (no workers\' compensation insurance)'],
     ['hr', 'Human Rights Commission Decisions (State)', ['hrK'], anyOf('hrK'), { recent: true }, { big: true }, 'a decision in the past 24 months', 'a decision finding discrimination or harassment'],
     ['dt', 'Temp Agency Registration (State)', ['dtK'], anyOf('dtK'), null, null, '', ''],
@@ -2507,7 +2512,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       'City of Chicago, Department of Planning and Development grant award lists.', 'Awards from May 2022 to January 2026. Not refreshed automatically.'],
     tw: ['TIF Works grants: TIF funds paying for employers\' workforce training, with the training, grant amount, total cost, dates and jobs the employer aimed to create or keep. A separate program from the TIF-funded projects.',
       'City of Chicago, Financial Incentive Projects: TIF Works, Chicago Data Portal.', 'Grants completed from 2011 on. Refreshed by an administrator.'],
-    hr: IDOL_F.hr.tip, wc: IDOL_F.wc.tip, ed: IDOL_F.ed.tip, ca: IDOL_F.ca.tip, nh: IDOL_F.nh.tip, dt: IDOL_F.dt.tip, dq: IDOL_F.dq.tip, ea: IDOL_F.ea.tip,
+    hr: IDOL_F.hr.tip, wc: IDOL_F.wc.tip, eo: IDOL_F.eo.tip, ed: IDOL_F.ed.tip, ca: IDOL_F.ca.tip, nh: IDOL_F.nh.tip, dt: IDOL_F.dt.tip, dq: IDOL_F.dq.tip, ea: IDOL_F.ea.tip,
     sg: ['Grants State agencies have awarded to a grantee with this place\'s name: the program, agency, dates and amount, and whether the award is still active. The State lists no address, so a grantee is shown only on the one place whose name is the grantee\'s.', 'State of Illinois, Governor\'s Office of Management and Budget, Catalog of State Financial Assistance (GATA) award lists.', 'Awards in the State fiscal years from two years ago on. Refreshed by an administrator.'],
     sk: ['Contracts State agencies have filed with the Comptroller for a vendor with this place\'s name: the agency, type, dates, amount and amount spent, with a link to the Comptroller\'s record. The Comptroller lists no address and cuts names to 30 characters, so a vendor is shown only on the one place whose name is (or begins with) the vendor\'s.', 'Illinois Office of the Comptroller, State Contracts.', 'The Comptroller\'s three fiscal years. Grants it lists that are also in the State grants are shown there. Refreshed by an administrator.'],
     cc: ['Contracts, grants and delegate-agency agreements the City has made with vendors here: what each is for, the department, dates and amount (all revisions added up), with links to the contract documents. Contracts with individual people are left out.',
@@ -2548,7 +2553,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     nf: ['city', 'City of Chicago Department of Planning and Development'], pp: ['fed', 'U.S. Small Business Administration'],
     cc: ['city', 'City of Chicago Department of Procurement Services'], ka: ['county', 'Cook County Office of the Chief Procurement Officer'],
     kc: ['county', 'Cook County Office of the Chief Procurement Officer'], py: ['city', 'City of Chicago Department of Finance (Comptroller)'],
-    ua: ['fed', 'U.S. Department of the Treasury (USAspending.gov)'], nh: ['state', 'Illinois Department of Public Health (Office of Health Care Regulation)'], hr: ['state', 'Illinois Human Rights Commission'], wc: ['state', 'Illinois Workers\' Compensation Commission'], ca: ['state', 'Illinois Department of Commerce and Economic Opportunity'], ed: ['state', 'Illinois Department of Commerce and Economic Opportunity'], dt: ['state', 'Illinois Department of Labor (Fair Labor Standards Division)'], dq: ['state', 'Illinois Department of Labor (Conciliation and Mediation Division)'], ea: ['state', 'Illinois Department of Labor (Fair Labor Standards Division)'], sg: ['state', 'Governor\'s Office of Management and Budget (Catalog of State Financial Assistance, GATA)'], sk: ['state', 'Illinois Office of the Comptroller'], cf: ['city', 'City of Chicago Department of Procurement Services (certification and compliance)'],
+    ua: ['fed', 'U.S. Department of the Treasury (USAspending.gov)'], nh: ['state', 'Illinois Department of Public Health (Office of Health Care Regulation)'], hr: ['state', 'Illinois Human Rights Commission'], wc: ['state', 'Illinois Workers\' Compensation Commission'], eo: ['federal', 'Internal Revenue Service'], ca: ['state', 'Illinois Department of Commerce and Economic Opportunity'], ed: ['state', 'Illinois Department of Commerce and Economic Opportunity'], dt: ['state', 'Illinois Department of Labor (Fair Labor Standards Division)'], dq: ['state', 'Illinois Department of Labor (Conciliation and Mediation Division)'], ea: ['state', 'Illinois Department of Labor (Fair Labor Standards Division)'], sg: ['state', 'Governor\'s Office of Management and Budget (Catalog of State Financial Assistance, GATA)'], sk: ['state', 'Illinois Office of the Comptroller'], cf: ['city', 'City of Chicago Department of Procurement Services (certification and compliance)'],
     pt: ['county', 'Cook County Assessor\'s Office (incentive classes; listed by the City of Chicago Department of Planning and Development)'], tx: ['county', 'Cook County Assessor\'s Office'], cl: ['city', 'City of Chicago Department of Planning and Development'], cs: ['city', 'Chicago Fire Department, Chicago Police Department, Chicago Public Schools, Chicago Public Library and Chicago Park District'],
     lb: ['city', 'City of Chicago Board of Ethics'], fc: ['fed', 'Federal Election Commission'], sl: ['state', 'Illinois Secretary of State (Index Department)'],
     pc: ['state', 'Illinois State Board of Elections'], nw: ['news', 'News outlets, found through the Media Cloud online news archive'],

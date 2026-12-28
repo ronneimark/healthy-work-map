@@ -84,7 +84,7 @@ if ($action) {
   if (!isset(PORTAL_SOURCES[$src]) && !($src === 'licenses' && in_array($action, ['src_edit', 'src_add'], true))) $error = 'Unknown source.';
   else try {
     $T = portal_card_def($src)['title'];
-    if ($action === 'download' && !empty(PORTAL_SOURCES[$src]['upload'])) {
+    if ($action === 'download' && (!empty(PORTAL_SOURCES[$src]['upload']) || !empty(PORTAL_SOURCES[$src]['orUpload']) && !empty($_FILES['file']['name']))) {
       if (!empty(PORTAL_SOURCES[$src]['multi'])) {   // several files at once (one a year): all read together
         $U = $_FILES['file'] ?? null; $keep = []; $names = [];
         foreach ((array) ($U['tmp_name'] ?? []) as $i => $tmp) {
@@ -216,7 +216,7 @@ function src_list($k, $open) { $CS = portal_card_sources($k); ?>
 <?php
 // the sources in the order of the map's filters and popups, under the same headings (any source not named here goes last)
 $SRC_GROUPS = [
-  'Business details' => ['owners', 'idfpr', 'wards', 'citysvc'],
+  'Business details' => ['owners', 'idfpr', 'irs', 'wards', 'citysvc'],
   'Labor and Employment Relations' => ['nlrb', 'whd', 'ihrc', 'warn', 'visa', 'lm20', 'dtla', 'idoldebar', 'idolpea'],
   'Community and Worker Health' => ['env', 'osha', 'ita', 'itac', 'sir', 'iwcc', 'idphnh', 'bldg', 'permits', 'echo', 'tri', 'asb', 'food', 'sr311'],
   'Grants' => ['sbif', 'tif', 'tifworks', 'nof', 'cdg', 'stgrants', 'dceoca', 'edge', 'ppp'],
@@ -368,6 +368,13 @@ if ($rest) $SRC_GROUPS['Other sources'] = $rest;
       <?= csrf_field() ?><input type="hidden" name="source" value="<?= h($k) ?>"><input type="hidden" name="action" value="download">
       <button class="btn primary"<?= !empty($S['types']) && !portal_sr311_pick() ? ' disabled title="Count the request types and choose some first"' : '' ?>>Download from <?= $from ?></button>
     </form>
+    <?php if (!empty($S['orUpload'])): ?>
+    <form method="post" class="row" enctype="multipart/form-data" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Starting…'">
+      <?= csrf_field() ?><input type="hidden" name="source" value="<?= h($k) ?>"><input type="hidden" name="action" value="download">
+      <span class="muted small">If the download fails, download the file from <a href="<?= h($S['link']) ?>" target="_blank" rel="noopener"><?= h($S['linkText']) ?></a> and upload it:</span>
+      <input type="file" name="file" accept=".csv,text/csv"> <button class="btn">Upload and preview</button>
+    </form>
+    <?php endif; ?>
     <?php endif; ?>
     <?php if (!empty($S['years']) && !empty($yrs)): ?>
       <form method="post" class="row inline yrs-rm" data-confirm="Take this year off the map? The file before is kept in data/backup/portal/."><?= csrf_field() ?><input type="hidden" name="source" value="<?= h($k) ?>"><input type="hidden" name="action" value="remove_year">
