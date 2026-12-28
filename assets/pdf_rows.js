@@ -1,5 +1,6 @@
 /* Workplace Record - reads a list of PDFs in the browser and sends the server their text, for the update cards whose
- * source publishes its records only as PDFs the server can't read: the Illinois Human Rights Commission's decisions. Used
+ * source publishes its records only as PDFs the server can't read: the Illinois Human Rights Commission's decisions, and the Workers' Compensation Commission's monthly
+ * indexes of its decisions (data-pdf-mode="iwcc": each index's table rows are sent, as JSON, in place of its text). Used
  * on the Data Updates page (admin/sources.php) by a form with data-pdf-rows: the server first lists the PDFs to read
  * (data-list), each PDF comes through the server (data-pdf + its number, since the source's site doesn't let other
  * sites' pages fetch it), and the start and end of each one's text go back gzipped, as the file "rows". PDF.js (Mozilla)
@@ -9,6 +10,49 @@
   const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs';
   const WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs';
   const HEAD = 4000, TAIL = 8000;
+  // the Workers' Compensation Commission's monthly index tables (data-pdf-mode="iwcc"): items [{p,x,y,s}] -> rows [{d,c,n,a,t,f}]
+  function iwccRows(items) {
+    const DEC = /^\s*(\d\d)\s*IWCC\s*(\d{0,4})\s*$/i, CASE = /^\s*\d\dW?C\d{5,6}\s*$|^\s*\d\d\s*(WC|OD)\s*\d{4,6}\s*$/i;
+    const DATE = /^\s*(\d{1,2}\/\d{1,2}\/\d{4}|[A-Z][a-z]{2}\s+\d{1,2},?\s+\d{4})\s*$/;
+    const out = []; let cols = null;
+    const pages = [...new Set(items.map(i => i.p))];
+    for (const p of pages) {
+      const it = items.filter(i => i.p === p && i.s.trim());
+      const hName = it.find(i => /case\s*name/i.test(i.s)), hAuth = it.find(i => /^\s*(author|decision issued by|jurisdiction)\b/i.test(i.s) || /issued by/i.test(i.s)), hProc = it.find(i => /proceeding/i.test(i.s)), hDate = it.find(i => /date\s*filed/i.test(i.s));
+      if (hAuth) cols = { auth: hAuth.x, proc: hProc ? hProc.x : null, date: hDate ? hDate.x : null };
+      if (!cols) continue;
+      const top = hAuth ? Math.min(hAuth.y, hName ? hName.y : Infinity) - 2 : Infinity;
+      const decs = it.filter(i => DEC.test(i.s) && i.y < top);
+      if (!decs.length) continue;
+      const decX = Math.min(...decs.map(d => d.x));
+      const rows = decs.map(d => ({ d: d.s.replace(DEC, (m, a, b) => (b.length >= 3 ? a + 'IWCC' + b.padStart(4, '0') : '')), y: d.y, items: [] }));
+      const gap = rows.length > 1 ? Math.min(...rows.slice(1).map((r, k) => Math.abs(rows[k].y - r.y)).filter(g => g > 1)) : 30;
+      for (const i of it) {
+        if (i.y >= top || DEC.test(i.s)) continue;
+        let best = null, bd = 1e9; for (const r of rows) { const dd = Math.abs(r.y - i.y); if (dd < bd) { bd = dd; best = r; } }
+        if (best && bd <= Math.max(gap * 0.75, 12)) best.items.push(i);
+      }
+      for (const r of rows) {
+        const c = r.items.find(i => CASE.test(i.s)), dt = r.items.find(i => DATE.test(i.s));
+        const caseX = c ? c.x : decX + 60;
+        // the author column starts where its first value starts if left of the header
+        const rest = r.items.filter(i => i !== c && i !== dt);
+        const nameI = rest.filter(i => i.x > caseX + 15 && i.x < cols.auth - 8);
+        const authI = rest.filter(i => i.x >= cols.auth - 8 && (cols.proc == null || i.x < cols.proc - 8));
+        const procI = cols.proc == null ? [] : rest.filter(i => i.x >= cols.proc - 8 && (cols.date == null || i.x < cols.date - 8));
+        const j = a => a.sort((u, v) => (v.y - u.y) || (u.x - v.x)).map(i => i.s.trim()).join(' ').replace(/\s+/g, ' ').trim();
+        let f = dt ? dt.s.trim() : '', a = j(authI);
+        if (!f) { const m = r.items.map((i) => i.s).join(' ').match(/\b(\d{1,2}\/\d{1,2}\/\d{4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{1,2},?\s+\d{4})\b/i); if (m) { f = m[1]; a = a.replace(m[1], '').trim(); } }
+        out.push({ d: r.d, c: c ? c.s.replace(/\s+/g, '') : '', n: j(nameI), a, t: j(procI), f });
+      }
+    }
+    return out;
+  }
+  async function tableOf(pdfjs, buf) {
+    const doc = await pdfjs.getDocument({ data: buf }).promise; const items = [];
+    for (let p = 1; p <= doc.numPages; p++) { const tc = await (await doc.getPage(p)).getTextContent(); for (const i of tc.items) if (i.str.trim()) items.push({ p, x: Math.round(i.transform[4] * 10) / 10, y: Math.round(i.transform[5] * 10) / 10, s: i.str }); }
+    return JSON.stringify(iwccRows(items));
+  }
   async function textOf(pdfjs, buf) {
     const doc = await pdfjs.getDocument({ data: buf }).promise;
     const want = [...new Set([1, 2, 3, doc.numPages - 2, doc.numPages - 1, doc.numPages].filter((p) => p >= 1 && p <= doc.numPages))];
@@ -24,15 +68,15 @@
       e.preventDefault();
       btn.disabled = true; const label = btn.textContent;
       try {
-        say.textContent = 'Listing the decisions whose respondent is a place on the map…';
+        say.textContent = form.dataset.pdfMode === 'iwcc' ? 'Listing the monthly indexes not yet read…' : 'Listing the decisions whose respondent is a place on the map…';
         const L = await fetch(form.dataset.list, { credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error('the server could not list them (' + r.status + ')'); return r.json(); });
         if (L.error) throw new Error(L.error);
         const pdfjs = await import(PDFJS); pdfjs.GlobalWorkerOptions.workerSrc = WORKER;
         const rows = []; let done = 0, failed = 0; const todo = L.cands.slice();
         const work = async () => { while (todo.length) { const c = todo.shift();
-          try { const buf = await fetch(form.dataset.pdf + c.i, { credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }); rows.push({ i: c.i, t: await textOf(pdfjs, buf) }); }
+          try { const buf = await fetch(form.dataset.pdf + c.i, { credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }); rows.push({ i: c.i, t: form.dataset.pdfMode === 'iwcc' ? await tableOf(pdfjs, buf) : await textOf(pdfjs, buf) }); }
           catch (err) { failed++; rows.push({ i: c.i, t: '' }); }
-          done++; say.textContent = `Reading the decisions: ${done} of ${L.cands.length}${failed ? ` (${failed} could not be read)` : ''}… keep this page open.`; } };
+          done++; say.textContent = `Reading ${form.dataset.pdfMode === 'iwcc' ? 'the monthly indexes' : 'the decisions'}: ${done} of ${L.cands.length}${failed ? ` (${failed} could not be read)` : ''}… keep this page open.`; } };
         await Promise.all([work(), work(), work()]);
         say.textContent = 'Sending what was read…';
         const gz = await new Response(new Blob([JSON.stringify({ rows })]).stream().pipeThrough(new CompressionStream('gzip'))).blob();

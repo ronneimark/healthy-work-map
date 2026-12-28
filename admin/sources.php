@@ -72,6 +72,13 @@ if (isset($_GET['ihrc_list'])) {
   exit;
 }
 if (isset($_GET['ihrc_pdf'])) portal_ihrc_pdf($_GET['ihrc_pdf']);
+// Workers' Compensation Commission decisions: the monthly indexes to read, and each one's PDF for the browser (portal_build18.php)
+if (isset($_GET['iwcc_list'])) {
+  header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
+  try { echo json_encode(portal_iwcc_list(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); } catch (Throwable $e) { echo json_encode(['error' => $e->getMessage()]); }
+  exit;
+}
+if (isset($_GET['iwcc_pdf'])) portal_iwcc_pdf($_GET['iwcc_pdf']);
 if ($action) {
   check_csrf();
   if (!isset(PORTAL_SOURCES[$src]) && !($src === 'licenses' && in_array($action, ['src_edit', 'src_add'], true))) $error = 'Unknown source.';
@@ -211,7 +218,7 @@ function src_list($k, $open) { $CS = portal_card_sources($k); ?>
 $SRC_GROUPS = [
   'Business details' => ['owners', 'idfpr', 'wards', 'citysvc'],
   'Labor and Employment Relations' => ['nlrb', 'whd', 'ihrc', 'warn', 'visa', 'lm20', 'dtla', 'idoldebar', 'idolpea'],
-  'Community and Worker Health' => ['env', 'osha', 'ita', 'itac', 'sir', 'idphnh', 'bldg', 'permits', 'echo', 'tri', 'asb', 'food', 'sr311'],
+  'Community and Worker Health' => ['env', 'osha', 'ita', 'itac', 'sir', 'iwcc', 'idphnh', 'bldg', 'permits', 'echo', 'tri', 'asb', 'food', 'sr311'],
   'Grants' => ['sbif', 'tif', 'tifworks', 'nof', 'cdg', 'stgrants', 'dceoca', 'edge', 'ppp'],
   'Contracts' => ['contracts', 'pay', 'county_awards', 'county', 'stcontracts', 'usasp', 'cert'],
   'Property Taxes and Ownership' => ['pta', 'taxex', 'parcels', 'delinq', 'cityland'],
@@ -337,13 +344,13 @@ if ($rest) $SRC_GROUPS['Other sources'] = $rest;
     <?php endif; ?>
   <?php else: ?>
     <?php if (!empty($S['browserRead'])): ?>
-      <form method="post" class="vx-form" enctype="multipart/form-data" data-pdf-rows data-list="sources.php?ihrc_list=1" data-pdf="sources.php?ihrc_pdf="><?= csrf_field() ?><input type="hidden" name="source" value="<?= h($k) ?>"><input type="hidden" name="action" value="fy_rows">
+      <form method="post" class="vx-form" enctype="multipart/form-data" data-pdf-rows data-list="<?= h($S['readList'] ?? 'sources.php?ihrc_list=1') ?>" data-pdf="<?= h($S['readPdf'] ?? 'sources.php?ihrc_pdf=') ?>"<?= !empty($S['readMode']) ? ' data-pdf-mode="' . h($S['readMode']) . '"' : '' ?>><?= csrf_field() ?><input type="hidden" name="source" value="<?= h($k) ?>"><input type="hidden" name="action" value="fy_rows">
         <input type="file" name="rows" hidden>
-        <p class="small">Your browser does this part: the server lists the decisions whose respondent is a place on the map, your browser reads each one (a few hundred PDFs, several minutes; keep this page open), and the server reads the outcomes from their text.</p>
-        <div class="row"><button type="submit" class="btn primary">Read the decisions and preview</button></div>
+        <p class="small"><?= h($S['readNote'] ?? 'Your browser does this part: the server lists the decisions whose respondent is a place on the map, your browser reads each one (a few hundred PDFs, several minutes; keep this page open), and the server reads the outcomes from their text.') ?></p>
+        <div class="row"><button type="submit" class="btn primary"><?= h($S['readButton'] ?? 'Read the decisions and preview') ?></button></div>
         <p class="muted small pdf-status" role="status" aria-live="polite"></p>
       </form>
-      <script src="../assets/pdf_rows.js?v=20261227t"></script>
+      <script src="../assets/pdf_rows.js?v=20261228a"></script>
     <?php elseif (!empty($S['fyPick'])): $fyNow = (int) date('Y') + ((int) date('n') >= 10 ? 1 : 0); ?>
       <form method="post" class="vx-form" enctype="multipart/form-data"><?= csrf_field() ?><input type="hidden" name="source" value="<?= h($k) ?>"><input type="hidden" name="action" value="fy_rows">
         <ol class="small vx-steps">
