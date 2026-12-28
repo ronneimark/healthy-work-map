@@ -1320,7 +1320,8 @@ button.unconf-key .legend-cat-count { margin-left: auto; }
 .cl-t td { padding: 4px 0; }
 .cl-t tr + tr { border-top: 1px solid var(--line, #e3e6ec); }
 .popup-cityoffice { margin: 10px 0 4px; padding: 8px 10px; border: 1px solid #0f766e; background: #e6f2f0; border-radius: 6px; font-size: 13px; color: #10372f; }
-.lb-sw-cl-own, .lb-sw-cl-ffm { background: #0f766e; } .lb-sw-cl-lease { background: #b45309; } .lb-sw-cl-sold { background: #9ccfc6; }
+.lb-sw-cl-own, .lb-sw-cl-ffm { background: #0f766e; } .lb-sw-cl-lease { background: #b45309; } .lb-sw-cl-sold { background: #fff; border: 2px dashed #6d28d9; }
+.cl-sold-note { background: #efe9fb; border-color: #6d28d9; }
 .lb-sw-cl-doh, .lb-sw-cl-dpd, .lb-sw-cl-park, .lb-sw-cl-trans, .lb-sw-cl-other, .lb-sw-cl-unk { background: #5fa79b; } .lb-sw-cl-none { background: #fff; border: 1px solid #8a9099; }
 .lb-sw-cs-fire { background: #c0392b; } .lb-sw-cs-police { background: #2c3e70; } .lb-sw-cs-school { background: #5c6b00; } .lb-sw-cs-library { background: #843c39; } .lb-sw-cs-park { background: #2e7d32; } .lb-sw-cs-none { background: #fff; border: 1px solid #8a9099; }
 .lb-sw-cs-senior { background: #7d3c98; } .lb-sw-cs-csc { background: #d35400; } .lb-sw-cs-workforce { background: #9a7d0a; } .lb-sw-cs-clinic { background: #138d75; } .lb-sw-cs-warm { background: #e8590c; } .lb-sw-cs-cool { background: #1c7ed6; }

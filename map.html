@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261228a">
+<link rel="stylesheet" href="assets/style.css?v=20261228b">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -71,7 +71,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   <div class="mb-btns">
     <button type="button" class="mb-btn mb-areas" id="mb-areas" aria-haspopup="true" aria-expanded="false" aria-controls="mb-areas-pop"><span id="mb-areas-label">Areas</span> &#9662;</button>
     <button type="button" class="mb-btn" id="mb-dist" aria-haspopup="true" aria-expanded="false" aria-controls="mb-dist-pop">&#8982; <span id="mb-dist-label">Distance</span></button>
-    <label class="mb-btn mb-inactive" title="Land the City of Chicago owns or leases now (the City-Owned Land Inventory): vacant lots, City buildings and other parcels, with who manages each and whether it is for sale. Not part of the business directory."><input type="checkbox" id="chk-cityland"> City-owned land</label>
+    <label class="mb-btn mb-inactive" title="Land the City of Chicago owns or leases now (the City-Owned Land Inventory): vacant lots, City buildings and other parcels, with who manages each and whether it is for sale; and land it sold in the past 24 months, shown as hollow purple circles (no longer City property). Not part of the business directory."><input type="checkbox" id="chk-cityland"> City-owned land</label>
     <label class="mb-btn mb-inactive" title="Individual professional licenses (State): nurses, barbers, electricians and the other professions the Illinois Department of Financial and Professional Regulation licenses, counted by ZIP code (the State gives no street address for a person)"><input type="checkbox" id="chk-idfpr"> Licensees by ZIP code</label>
     <label class="mb-btn mb-inactive" title="Also show places marked closed or inactive (faded on the map)"><input type="checkbox" id="m-inactive"> <span id="m-inactive-l">Include inactive</span></label>
     <button type="button" class="mb-btn mb-draw" id="mb-draw" aria-pressed="false" title="Draw an area on the map; the map and list keep only what is inside">&#9998; Draw</button>
@@ -152,7 +152,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20261228a"></script>
+<script src="assets/common.js?v=20261228b"></script>
 <script>
 (async function () {
   'use strict';
@@ -234,7 +234,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20261228a').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20261228b').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -527,8 +527,8 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   const txYMatch = txMatchOf('txY'), txOMatch = txMatchOf('txO');
   // City-owned land (City-Owned Land Inventory): the status of the City's parcels at the place's address, and who manages them
   const CL_LISTS = {
-    clS: { own: 'Owned by the City now', lease: 'Owned by the City, leased', sold: 'Sold by the City', none: 'No City land' },
-    clO: { ffm: 'City facilities (Fleet and Facility Management)', doh: 'Department of Housing', dpd: 'Planning and Development', park: 'Park District', trans: 'Transportation (CDOT, CTA)', other: 'Another department or program', unk: 'No department named', past: 'Only land the City has sold', none: 'No City land' } };
+    clS: { own: 'Owned by the City now', lease: 'Owned by the City, leased', sold: 'Sold by the City in the past 24 months (no longer City property)', none: 'No City land' },
+    clO: { ffm: 'City facilities (Fleet and Facility Management)', doh: 'Department of Housing', dpd: 'Planning and Development', park: 'Park District', trans: 'Transportation (CDOT, CTA)', other: 'Another department or program', unk: 'No department named', past: 'Only land the City sold in the past 24 months', none: 'No City land' } };
   const clOrgKey = (o) => (/^2FM/.test(o) ? 'ffm' : o === 'DOH' ? 'doh' : /^(DPD|CBB)/.test(o) ? 'dpd' : /Park District/.test(o) ? 'park' : /^(CDOT|CTA)$/.test(o) ? 'trans' : o ? 'other' : 'unk');
   const CL_KEY = {
     clS: (r) => (r._cityland ? [...new Set(r._cityland.ps.map((p) => (p[1] === 'Owned by City' ? 'own' : p[1] === 'Leased' ? 'lease' : p[1] === 'Sold' ? 'sold' : '')).filter(Boolean))] : ['none']),
@@ -1569,18 +1569,22 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     }
     if (!clLayer) {
       if (!map.getPane('clPane')) map.createPane('clPane').style.zIndex = 440;   // (above the boundaries, below the ZIP circles and the places)
-      const rend = L.canvas({ pane: 'clPane', padding: 0.3 }), today = new Date().toISOString().slice(0, 10), C = {};
+      const rend = L.canvas({ pane: 'clPane', padding: 0.3 }), today = new Date().toISOString().slice(0, 10), since = new Date(Date.now() - 730.5 * 864e5).toISOString().slice(0, 10), C = {};
       clData.cols.forEach((c, i) => { C[c] = i; });
-      clLayer = L.layerGroup();
+      clLayer = L.layerGroup(); let nNow = 0, nSold = 0;
       clData.parcels.forEach((x) => {
-        const open = x[C.deadline] && x[C.deadline] >= today, leased = x[C.status] === 'L';
-        const m = L.circleMarker([x[C.lat], x[C.lon]], { renderer: rend, pane: 'clPane', radius: 4.5, weight: open ? 2.5 : 1, color: open ? '#e8590c' : '#ffffff',
+        const sold = x[C.status] === 'S';
+        if (sold && !(C.sold != null && x[C.sold] && x[C.sold] >= since)) return;   // (sold more than 24 months ago: no longer shown)
+        if (sold) nSold++; else nNow++;
+        const open = !sold && x[C.deadline] && x[C.deadline] >= today, leased = x[C.status] === 'L';
+        const m = sold ? L.circleMarker([x[C.lat], x[C.lon]], { renderer: rend, pane: 'clPane', radius: 4.5, weight: 2, color: '#6d28d9', dashArray: '2 2', fillColor: '#ffffff', fillOpacity: 0.9 })
+          : L.circleMarker([x[C.lat], x[C.lon]], { renderer: rend, pane: 'clPane', radius: 4.5, weight: open ? 2.5 : 1, color: open ? '#e8590c' : '#ffffff',
           fillColor: leased ? '#b45309' : '#0f766e', fillOpacity: 0.85 });
         m.bindPopup(() => clPopup(x, C, open), popupSizeOptions());
         clLayer.addLayer(m);
       });
       const Key = L.Control.extend({ options: { position: 'bottomleft' }, onAdd() { const d = L.DomUtil.create('div', 'cl-key');
-        d.innerHTML = `<b>City-owned land</b> (${clData.parcels.length.toLocaleString()} parcels)<span><i style="background:#0f766e"></i>Owned</span><span><i style="background:#b45309"></i>Leased</span><span><i style="background:#0f766e;box-shadow:0 0 0 2px #e8590c"></i>Open for sale applications</span>`;
+        d.innerHTML = `<b>City-owned land</b> (${nNow.toLocaleString()} parcels${nSold ? `, and ${nSold.toLocaleString()} sold` : ''})<span><i style="background:#0f766e"></i>Owned</span><span><i style="background:#b45309"></i>Leased</span><span><i style="background:#0f766e;box-shadow:0 0 0 2px #e8590c"></i>Open for sale applications</span><span><i style="background:#fff;border:2px dashed #6d28d9"></i>Sold in the past 24 months: no longer City property</span>`;
         L.DomEvent.disableClickPropagation(d); return d; } });
       clKey = new Key();
     }
@@ -1591,8 +1595,10 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     const row = (l, v) => (v ? `<tr><th scope="row">${l}</th><td>${v}</td></tr>` : '');
     const pin = String(x[C.pin] || ''), pinF = pin.replace(/^(\d\d)(\d\d)(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3-$4-$5');
     let ca = ''; [areasGeo, otherAreasGeo].forEach((g) => ((g && g.features) || []).forEach((f) => { if (!ca && String(parseInt(f.properties.community_area, 10)) === String(x[C.ca])) ca = f.properties.name || ''; }));
-    return `<div class="gl-popup cl-pop"><div class="popup-sticky-header" style="background:#e6f2f0"><div class="popup-title">${GL.esc(GL.titleCase(x[C.address] || 'Parcel ' + pinF))}</div>
-      <div class="popup-dist">${x[C.status] === 'L' ? 'Owned by the City of Chicago, leased' : 'Owned by the City of Chicago'}${x[C.org] ? ' · managed by ' + GL.esc(GL.cityOrg(x[C.org])) : ''}</div></div>
+    const sold = x[C.status] === 'S';
+    return `<div class="gl-popup cl-pop"><div class="popup-sticky-header" style="background:${sold ? '#efe9fb' : '#e6f2f0'}"><div class="popup-title">${GL.esc(GL.titleCase(x[C.address] || 'Parcel ' + pinF))}</div>
+      <div class="popup-dist">${sold ? '<b>No longer City property</b>: sold by the City of Chicago' + (x[C.sold] ? ' on ' + GL.esc(day(x[C.sold])) : '') + (x[C.org] ? '; was managed by ' + GL.esc(GL.cityOrg(x[C.org])) : '') : x[C.status] === 'L' ? 'Owned by the City of Chicago, leased' : 'Owned by the City of Chicago'}${!sold && x[C.org] ? ' · managed by ' + GL.esc(GL.cityOrg(x[C.org])) : ''}</div></div>
+      ${sold ? `<div class="popup-cityoffice cl-sold-note" role="note"><b>No longer City property.</b> The City-Owned Land Inventory lists this parcel as sold by the City${x[C.sold] ? ' on ' + GL.esc(day(x[C.sold])) : ''}. It is shown for 24 months after the sale.</div>` : ''}
       ${open ? `<div class="popup-cityoffice" role="note"><b>Open for sale applications</b>${x[C.use] ? ' (' + GL.esc(x[C.use]) + ')' : ''} until <b>${GL.esc(day(x[C.deadline]))}</b>${x[C.round] ? ', ' + GL.esc(x[C.round]) : ''}.${x[C.url] ? ` <a href="${GL.esc(x[C.url])}" target="_blank" rel="noopener nofollow">Apply on ChiBlockBuilder ↗</a>` : ''}</div>` : ''}
       <table class="cl-t"><tbody>
       ${row('Parcel (PIN)', pin ? `<a href="https://www.cookcountyassessor.com/pin/${GL.esc(pin)}" target="_blank" rel="noopener">${GL.esc(pinF)} ↗</a>` : '')}
@@ -1600,6 +1606,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       ${row('Land value', x[C.value] ? '$' + x[C.value].toLocaleString() + (x[C.valued] ? ` <span class="muted">(${GL.esc(day(x[C.valued]))})</span>` : '') : '')}
       ${row('Zoning', GL.esc(x[C.zoning] || ''))}
       ${row('Acquired by the City', GL.esc(day(x[C.acquired])))}
+      ${row('Sold by the City', sold ? GL.esc(day(x[C.sold])) : '')}
       ${row('Sale status', GL.esc(x[C.sale] && x[C.sale] !== 'None' ? x[C.sale] : ''))}
       ${row('Offered for', GL.esc(x[C.use] || ''))}
       ${row('Offered with', GL.esc(x[C.group] || ''))}

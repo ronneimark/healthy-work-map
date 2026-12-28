@@ -4,8 +4,10 @@
  * Planning and Development): each parcel's PIN, address, status (Owned by City, Leased, Sold, Not City Owned), the City
  * department or program managing it, its size, value, zoning, and whether it is offered for sale (ChiBlockBuilder).
  * Two files, for the 23 community areas:
- *   data/cityland_parcels.json  the parcels the City owns or leases now: a map layer of its own (loaded only when chosen)
- *   data/cityland.json          every parcel (sold ones too) at the address of a place on the map, joined to that place;
+ *   data/cityland_parcels.json  the parcels the City owns or leases now, and those it sold in the past 24 months (marked
+ *                               as no longer City property): a map layer of its own (loaded only when chosen)
+ *   data/cityland.json          the same parcels (owned, leased, or sold in the past 24 months) at the address of a place on
+ *                               the map, joined to that place; land the City sold longer ago is left out;
  *                               a City department's place there (a police station, a library) is confirmed by it
  * Downloaded from the City's data portal; the same columns from the dataset's CSV export can be read instead. */
 const PORTAL_CITYLAND_ID = 'aksk-kvfp';
@@ -17,8 +19,9 @@ function portal_build_cityland(&$log, $file = null) {
   $keyOf = []; $max = 0;
   foreach ($cur['sites'] ?? [] as $e) { $keyOf[$e['address']] = $e['key']; if (preg_match('/^CL-(\d+)$/', $e['key'], $m)) $max = max($max, (int) $m[1]); }
   $num = fn($v) => (float) preg_replace('/[^0-9.]/', '', (string) $v);
-  $n = 0; $nIn = 0; $L = []; $A = []; $st = []; $updated = '';
-  $each = function ($x) use (&$n, &$nIn, &$L, &$A, &$st, &$updated, $P, $num) {
+  $n = 0; $nIn = 0; $L = []; $A = []; $st = []; $updated = ''; $oldSold = 0;
+  $since = date('Y-m-d', strtotime('-24 months'));   // (land sold before this is no longer the City's and is left out)
+  $each = function ($x) use (&$n, &$nIn, &$L, &$A, &$st, &$updated, &$oldSold, $P, $num, $since) {
     $n++;
     $x = array_change_key_case($x, CASE_UPPER);
     $ca = trim((string) ($x['COMMUNITY AREA NUMBER'] ?? ''));
@@ -42,10 +45,12 @@ function portal_build_cityland(&$log, $file = null) {
       'url' => preg_match('#^https?://#', trim((string) ($x['APPLICATION URL'] ?? ''))) ? trim((string) $x['APPLICATION URL']) : '',
       'env' => portal_ws($x['SALE OFFERING STATUS'] ?? '', 120),
     ];
-    // the layer: what the City owns or leases now
-    if (($status === 'Owned by City' || $status === 'Leased') && $lat && $lon)
-      $L[] = [round($lat, 6), round($lon, 6), $a, $p['pin'], $status === 'Leased' ? 'L' : 'O', $org, $p['sq'], $p['v'], $p['vd'], $p['z'], $p['w'], $ca, $p['acq'],
-        $p['sale'], $p['use'], $p['open'], $p['due'], $p['url'], $p['round'], $p['grp'], $p['env']];
+    // only what the City owns or leases now, or sold in the past 24 months
+    $now = $status === 'Owned by City' || $status === 'Leased';
+    if (!$now) { if ($status !== 'Sold' || $p['disp'] === '' || $p['disp'] < $since) { $oldSold++; return; } }
+    if ($lat && $lon)
+      $L[] = [round($lat, 6), round($lon, 6), $a, $p['pin'], $status === 'Leased' ? 'L' : ($now ? 'O' : 'S'), $org, $p['sq'], $p['v'], $p['vd'], $p['z'], $p['w'], $ca, $p['acq'],
+        $p['sale'], $p['use'], $p['open'], $p['due'], $p['url'], $p['round'], $p['grp'], $p['env'], $p['disp']];
     // joined to the places at the address
     $k = addr_key($a); if ($k === '' || empty($P['at'][$k])) return;
     $A[$a]['k'] = $k;
@@ -73,13 +78,13 @@ function portal_build_cityland(&$log, $file = null) {
   $when = $updated ? date('n/j/Y', strtotime($updated)) : '';
   portal_stage_file('cityland', 'cityland.json', ['source' => 'City of Chicago: City-Owned Land Inventory (Chicago Data Portal ' . PORTAL_CITYLAND_ID . ')', 'updated' => date('n/j/Y'), 'asOf' => $when, 'sites' => $sites]);
   portal_stage_file('cityland', 'cityland_parcels.json', ['source' => 'City of Chicago: City-Owned Land Inventory (Chicago Data Portal ' . PORTAL_CITYLAND_ID . ')', 'updated' => date('n/j/Y'), 'asOf' => $when,
-    'cols' => ['lat', 'lon', 'address', 'pin', 'status', 'org', 'sqft', 'value', 'valued', 'zoning', 'ward', 'ca', 'acquired', 'sale', 'use', 'opens', 'deadline', 'url', 'round', 'group', 'env'], 'parcels' => $L]);
-  $owned = count(array_filter($L, fn($x) => $x[4] === 'O')); $leased = count($L) - $owned;
+    'cols' => ['lat', 'lon', 'address', 'pin', 'status', 'org', 'sqft', 'value', 'valued', 'zoning', 'ward', 'ca', 'acquired', 'sale', 'use', 'opens', 'deadline', 'url', 'round', 'group', 'env', 'sold'], 'parcels' => $L]);
+  $owned = count(array_filter($L, fn($x) => $x[4] === 'O')); $sold = count(array_filter($L, fn($x) => $x[4] === 'S')); $leased = count($L) - $owned - $sold;
   $offered = count(array_filter($L, fn($x) => $x[16] !== '' && $x[16] >= date('Y-m-d')));
   $before = count(read_json('cityland_parcels.json', [])['parcels'] ?? []);
   $gone = count(array_diff(array_column($cur['sites'] ?? [], 'key'), array_column($sites, 'key')));
   arsort($st);
   return ['lines' => [number_format($n) . ' rows read, ' . number_format($nIn) . ' of them in the map area (' . implode(', ', array_map(fn($k, $v) => number_format($v) . ' ' . $k, array_keys($st), $st)) . ')' . ($when ? '; the inventory was last updated ' . $when : ''),
-    'Map layer: ' . number_format(count($L)) . ' parcels the City owns (' . number_format($owned) . ') or leases (' . number_format($leased) . ')' . ($before ? ', ' . number_format($before) . ' before' : '') . ($offered ? '; ' . number_format($offered) . ' open for sale applications now' : ''),
-    number_format(count($sites)) . ' addresses with a place on the map have City land, now or in the past (' . $kept . ' already joined, ' . $new . ' new' . ($gone ? ", $gone no longer in the inventory" : '') . ')']];
+    'Map layer: ' . number_format(count($L)) . ' parcels the City owns (' . number_format($owned) . ') or leases (' . number_format($leased) . '), or sold in the past 24 months (' . number_format($sold) . ', marked as no longer City property); ' . number_format($oldSold) . ' sold earlier, or not dated, left out' . ($before ? ', ' . number_format($before) . ' before' : '') . ($offered ? '; ' . number_format($offered) . ' open for sale applications now' : ''),
+    number_format(count($sites)) . ' addresses with a place on the map have City land, owned now or sold in the past 24 months (' . $kept . ' already joined, ' . $new . ' new' . ($gone ? ", $gone no longer in the inventory" : '') . ')']];
 }

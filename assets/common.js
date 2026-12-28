@@ -2794,13 +2794,16 @@
     'DPD Land Resources': 'Department of Planning and Development (land resources)', 'DPD ANLAP': 'Department of Planning and Development (ANLAP)',
     'CBB Round 1': 'Department of Planning and Development (ChiBlockBuilder)', 'Revenue Lot': 'Department of Finance (revenue lot)', 'Skyway Concessions': 'Chicago Skyway (concession)', 'Open Space': 'open space' };
   const cityOrg = (o) => CITY_ORG[o] || o || '';
+  // only land the City owns or leases now, or sold in the past 24 months (counted from today, so a sale ages out between updates)
+  const clRecent = (p) => p[1] === 'Owned by City' || p[1] === 'Leased' || (p[1] === 'Sold' && !!p[4] && p[4] >= new Date(Date.now() - 730.5 * 864e5).toISOString().slice(0, 10));
   const citylandSum = (s) => { const ps = s.flatMap((g) => g.p || []); const now = ps.filter((x) => x[1] === 'Owned by City' || x[1] === 'Leased');
     return { s, ps, n: ps.length, owned: now.length > 0, orgs: [...new Set(now.map((x) => x[2]).filter(Boolean))] }; };
   function applyCityland(rows) {
     if (!CITYLAND || !Array.isArray(CITYLAND.sites)) return rows;
     const byId = new Map(); rows.forEach((r) => [idOf(r), ...splitList(r.all_site_ids)].forEach((k) => { if (!byId.has(k)) byId.set(k, r); }));
     const byAddr = new Map(); rows.forEach((r) => { if (r._inactive) return; const k = addrKey(r.ADDRESS); if (k) { if (!byAddr.has(k)) byAddr.set(k, []); byAddr.get(k).push(r); } });
-    CITYLAND.sites.forEach((g) => {
+    CITYLAND.sites.forEach((g0) => {
+      const g = { ...g0, p: (g0.p || []).filter(clRecent) }; if (!g.p.length) return;
       let ts = new Set((g.match || []).map((k) => byId.get(k)).filter(Boolean));
       if (!ts.size) ts = new Set(byAddr.get(addrKey(g.address)) || []);
       ts.forEach((t) => { t._cityland = citylandSum([...(t._cityland ? t._cityland.s : []), g]); });
@@ -2811,10 +2814,10 @@
   function citylandHtml(r) {
     const b = r._cityland; if (!b) return '';
     const many = new Set(b.s.map((g) => g.address)).size > 1;
-    return b.s.map((g) => (g.p || []).map((p) => `<div class="lobby-person"><div><b>${esc(p[1] === 'Owned by City' ? 'Owned by the City' : p[1] === 'Leased' ? 'Owned by the City, leased' : p[1] === 'Sold' ? 'Sold by the City' : p[1] || 'Listed')}</b>${p[2] ? ` · managed by ${esc(cityOrg(p[2]))}` : ''}</div>` +
+    return b.s.map((g) => (g.p || []).map((p) => `<div class="lobby-person"><div><b>${esc(p[1] === 'Owned by City' ? 'Owned by the City' : p[1] === 'Leased' ? 'Owned by the City, leased' : p[1] === 'Sold' ? 'Sold by the City: no longer City property' : p[1] || 'Listed')}</b>${p[2] ? ` · managed by ${esc(cityOrg(p[2]))}` : ''}</div>` +
       `<div>${p[3] ? `Acquired <span class="rec-date">${esc(clDay(p[3]))}</span>` : ''}${p[4] ? `${p[3] ? ' · ' : ''}sold <span class="rec-date">${esc(clDay(p[4]))}</span>` : ''}${p[5] ? `${p[3] || p[4] ? ' · ' : ''}${p[5].toLocaleString()} sq ft` : ''}${p[6] ? ` · land value ${money(p[6])}` : ''}${p[7] ? ` · zoned ${esc(p[7])}` : ''}</div>` +
       `<div class="muted">Parcel <a href="https://www.cookcountyassessor.com/pin/${esc(p[0])}" target="_blank" rel="noopener">${esc(String(p[0]).replace(/^(\d\d)(\d\d)(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3-$4-$5'))} ↗</a>${many ? ` · ${esc(g.address)}` : ''}</div></div>`).join('')).join('') +
-      `<div class="nlrb-src">From the City of Chicago's City-Owned Land Inventory (Department of Planning and Development, Chicago Data Portal)${CITYLAND.asOf ? `, as of ${esc(CITYLAND.asOf)}` : ''}. A parcel is shown on every place at its address. <a href="https://data.cityofchicago.org/d/aksk-kvfp" target="_blank" rel="noopener">The inventory ↗</a></div>`;
+      `<div class="nlrb-src">From the City of Chicago's City-Owned Land Inventory (Department of Planning and Development, Chicago Data Portal)${CITYLAND.asOf ? `, as of ${esc(CITYLAND.asOf)}` : ''}. A parcel is shown on every place at its address; land the City sold more than 24 months ago is not shown. <a href="https://data.cityofchicago.org/d/aksk-kvfp" target="_blank" rel="noopener">The inventory ↗</a></div>`;
   }
   // a City office: a place of a City department, agency or office on land the City owns now
   const CITY_NAME = /\b(CITY OF CHICAGO|CHICAGO (POLICE|FIRE|PUBLIC LIBRARY|DEPARTMENT|DEPT|PARK DISTRICT|HOUSING AUTHORITY|TRANSIT AUTHORITY|PUBLIC SCHOOLS)|DEP(ARTMEN)?T\.? OF|POLICE (STATION|DEP(ARTMEN)?T|DISTRICT|HEADQUARTERS)|FIRE (STATION|DEP(ARTMEN)?T|ENGINE|HOUSE)|ENGINE CO(MPANY)?\b|TRUCK CO(MPANY)?\b|PUBLIC LIBRARY|BRANCH LIBRARY|CHICAGO PUB[A-Z]*|ALDERM[AE]N|WARD OFFICE|STREETS (AND|&) SAN|SANITATION|WATER MANAGEMENT|PUBLIC HEALTH|MENTAL HEALTH CENTER|SENIOR CENTER|COMMUNITY SERVICE CENTER|FAMILY (AND|&) SUPPORT|BUREAU OF|CITY HALL|CHICAGO (CITY|MUNICIPAL))\b/i;
