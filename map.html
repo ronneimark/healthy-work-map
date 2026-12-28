@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261228q">
+<link rel="stylesheet" href="assets/style.css?v=20261228r">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -190,7 +190,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20261228q"></script>
+<script src="assets/common.js?v=20261228r"></script>
 <script>
 (async function () {
   'use strict';
@@ -272,7 +272,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20261228q').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20261228r').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -3644,6 +3644,12 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     qaRefresh();
   }
   function qaShowIndex() {
+    if ($('qa-field').value === 'naics') {
+      const t = $('qa-term').value.trim().toLowerCase(), L = qaNaicsList().filter(([c, ti]) => !t || c.startsWith(t) || ti.toLowerCase().includes(t)).slice(0, 300), box = $('qa-indexlist'); box.hidden = false;
+      box.innerHTML = `<div class="qa-index-head">NAICS codes${t ? ` matching “${GL.esc(t)}”` : ''}, 2 to 8 digits, with the places under each (${L.length === 300 ? 'the first 300' : L.length.toLocaleString()}). Click one to use it.</div>` +
+        (L.length ? L.map(([c, ti, n]) => `<button type="button" class="qa-index-item qa-naics-item" data-qa-pick="${c}" data-qa-naics="1" style="margin-left:${(c.length - 2) * 6}px"><b>${c}</b> ${GL.esc(ti)} <span class="muted">${n.toLocaleString()}</span></button>`).join('') : '<span class="muted">None.</span>');
+      return;
+    }
     const f = $('qa-field').value === 'all' ? 'name' : $('qa-field').value, t = $('qa-term').value.trim().toLowerCase(), words = !QA_ENUM.has(f);
     const list = qaIndex(f).filter(([k]) => !t || (words ? String(k).startsWith(t) : String(k).toLowerCase().includes(t))).slice(0, 200);
     const box = $('qa-indexlist'); box.hidden = false;
@@ -3651,8 +3657,23 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       (list.length ? list.map(([k, n]) => `<button type="button" class="qa-index-item" data-qa-pick="${GL.esc(k)}" data-qa-words="${words ? 1 : 0}">${GL.esc(k)} <span class="muted">${n.toLocaleString()}</span></button>`).join('') : '<span class="muted">None.</span>');
   }
   // the Term box offers the field's values when it has 100 or fewer (any other term can still be typed: a part of one, say)
+  // NAICS: every code from the 2-digit sector to the 8-digit industry, with its title and the places under it (as in the business editor)
+  let qaNaics = null;
+  function qaNaicsList() {
+    if (qaNaics) return qaNaics;
+    const cnt = {}; data.forEach((r) => { const c = fullCode(r); for (let k = 2; k <= c.length; k++) { const p = c.slice(0, k); cnt[p] = (cnt[p] || 0) + 1; } });
+    const out = Object.entries(SECTOR_BY_2).map(([c, name]) => [c, name]);
+    Object.entries(NAICS_T).forEach(([c, t]) => out.push([c, t]));
+    return (qaNaics = out.filter(([c]) => cnt[c]).sort((a, b) => a[0].localeCompare(b[0])).map(([c, t]) => [c, t, cnt[c]]));
+  }
   function qaTermList() {
     const f = $('qa-field').value, dl = $('qa-dl'), hint = $('qa-term-hint');
+    if (f === 'naics') {
+      const L = qaNaicsList();
+      dl.innerHTML = L.map(([c, t, n]) => `<option value="${c}" label="${GL.esc(t)} (${n.toLocaleString()} place${n === 1 ? '' : 's'})"></option>`).join('');
+      hint.textContent = `Type a NAICS code (2 to 8 digits) or words of a title; ${L.length.toLocaleString()} codes. A code finds it and every code under it.`;
+      return;
+    }
     const vals = QA_ENUM.has(f) ? qaIndex(f) : [];
     if (vals.length && vals.length <= 100) {
       dl.innerHTML = vals.slice().sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(([k, n]) => `<option value="${GL.esc(k)}" label="${n.toLocaleString()} place${n === 1 ? '' : 's'}"></option>`).join('');
@@ -3660,6 +3681,8 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     } else { dl.innerHTML = ''; hint.textContent = vals.length ? `${vals.length.toLocaleString()} values: type a term, or use Show index` : ''; }
   }
   document.addEventListener('change', (e) => { if (e.target.id === 'qa-field') { qaTermList(); $('qa-indexlist').hidden = true; } });
+  // a NAICS code chosen: "begins with", so the code and every more detailed code under it (it can still be changed)
+  document.addEventListener('input', (e) => { if (e.target.id === 'qa-term' && $('qa-field').value === 'naics' && /^\d{2,8}$/.test(e.target.value.trim()) && (NAICS_T[e.target.value.trim()] || SECTOR_BY_2[e.target.value.trim()])) $('qa-match').value = 'begin'; });
   function qaOpen() {
     const p = $('q-adv'); if (!p.hidden) { p.hidden = true; return; }
     $('qa-field').innerHTML = Object.entries(Q_LABEL).map(([k, v]) => `<option value="${k}">${GL.esc(v)}</option>`).join('');
@@ -3678,7 +3701,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     if (!t.closest('#q-adv')) return;
     const op = t.closest('[data-qa-op]'); if (op) { qaAdd(op.dataset.qaOp, qaTerm($('qa-term').value, $('qa-match').value, $('qa-field').value)); $('qa-term').value = ''; $('qa-term').focus(); return; }
     if (t.closest('#qa-index')) { qaShowIndex(); return; }
-    const pk = t.closest('[data-qa-pick]'); if (pk) { $('qa-term').value = pk.dataset.qaPick; $('qa-match').value = pk.dataset.qaWords === '1' ? 'word' : 'exact'; $('qa-indexlist').hidden = true; $('qa-term').focus(); return; }
+    const pk = t.closest('[data-qa-pick]'); if (pk) { $('qa-term').value = pk.dataset.qaPick; $('qa-match').value = pk.dataset.qaNaics ? 'begin' : pk.dataset.qaWords === '1' ? 'word' : 'exact'; $('qa-indexlist').hidden = true; $('qa-term').focus(); return; }
     if (t.closest('#qa-search')) { qaRun($('qa-q').value); return; }
     if (t.closest('#qa-clear')) { $('qa-q').value = ''; qaRefresh(); return; }
     const ha = t.closest('[data-qa-hadd]'); if (ha) { qaAdd(ha.dataset.qaHadd, `#${ha.dataset.n}`); return; }

@@ -1370,3 +1370,5 @@ body.filter-hidden .q-help { left: 12px; }
 .qa-hist td code { font-size: 12px; word-break: break-word; } .qa-hist-act { white-space: nowrap; }
 
 .qa-term-hint { font-weight: 400; min-height: 1.2em; }
+
+.qa-index:has(.qa-naics-item) { display: block; } .qa-naics-item { display: block; border-radius: 4px; text-align: left; margin: 1px 0; width: calc(100% - 40px); }
