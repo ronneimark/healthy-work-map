@@ -72,6 +72,38 @@ function portal_iwcc_date($s) {
   if (preg_match('#^(\d{1,2})/(\d{1,2})/(\d{4})$#', $s, $m)) return sprintf('%04d-%02d-%02d', $m[3], $m[1], $m[2]);
   $t = strtotime(str_replace('.', '', $s)); return $t ? date('Y-m-d', $t) : '';
 }
+/* Employers a decision can't be placed by: the index names the employer but not the worksite, so a public employer (the
+   State, the County, the City, a school district, a university) or a company with several locations could be any of its
+   worksites, and a name of one or two common words could be anyone's */
+function portal_iwcc_public($n) {
+  return (bool) preg_match('/\b(STATE OF ILLINOIS|STATE OF IL|^IL(LINOIS)? (DEP(AR)?T|STATE|DEPARTMENT)|^IDES$|^IDOT$|^OEMC$|^CTA$|DEP(AR)?T\.? OF|DEPARTMENT OF|COUNTY|CITY OF|CITY HALL|VILLAGE OF|TOWN OF|TOWNSHIP|SCHOOL DIST|DISTRICT \d|BOARD OF (ED|EDUCATION)|CHICAGO PUBLIC SCHOOLS|UNIVERSITY OF ILLINOIS|CITY COLLEGES|CIRCUIT COURT|COURT|CORRECTION|JUVENILE JUSTICE|SHERIFF|POLICE|FIRE (DEPARTMENT|DEPT|PROTECTION)|TRANSIT AUTH|PARK DISTRICT|HOUSING AUTH|WATER RECLAMATION|TOLLWAY|TOLL HIGHWAY|PUBLIC SCHOOLS|ELEMENTARY SCHOOL|HIGH SCHOOL|UNITED STATES|U\.?S\.? POSTAL)\b/i', (string) $n)
+    || preg_match('/^(CHICAGO|EVANSTON|CICERO|BERWYN|OAK PARK|OAK LAWN|SKOKIE|JOLIET|AURORA|ELGIN|ROCKFORD|PEORIA|SPRINGFIELD)$/i', trim((string) $n));
+}
+function portal_iwcc_vague($n) {
+  $t = portal_st_toks(portal_st_expand($n));
+  $GEN = ['LOCAL', 'MIDWEST', 'FAMILY', 'SERVICES', 'SERVICE', 'CHICAGO', 'ILLINOIS', 'AMERICA', 'AMERICAN', 'NATIONAL', 'UNITED', 'GENERAL', 'CENTER', 'GROUP', 'STAFFING', 'MANAGEMENT', 'CONSTRUCTION', 'MAINTENANCE', 'TRANSPORTATION', 'COMPANY', 'INDUSTRIES', 'ENTERPRISES', 'HOLDINGS', 'SOLUTIONS', 'AV', 'GRAND', 'BAR'];
+  $own = array_values(array_filter($t, fn($w) => !in_array($w, $GEN, true) && strlen($w) >= 3));
+  return !$own || (count($t) === 1 && strlen($t[0]) < 6);
+}
+/* a company with City business licenses at two or more Chicago addresses (a chain): its decisions can't be placed */
+function portal_iwcc_chain($n) {
+  static $C = null, $cache = [];
+  // the name's words, with any punctuation between them ("WAL-MART" is "WALMART", "PORTILLOS" is "PORTILLO'S")
+  $t = array_values(array_filter(preg_split('/[^A-Z0-9]+/', strtoupper((string) $n)), fn($w) => $w !== '' && !in_array($w, ['INC', 'INCORPORATED', 'LLC', 'L', 'C', 'CO', 'CORP', 'CORPORATION', 'COMPANY', 'LTD', 'THE', 'USA'], true)));
+  if (!$t || strlen(implode('', $t)) < 4) return false;
+  $last = count($t) - 1; if (strlen($t[$last]) >= 5 && str_ends_with($t[$last], 'S')) $t[$last] = substr($t[$last], 0, -1);
+  $pat = implode('%', $t) . '%';
+  if (array_key_exists($pat, $cache)) return $cache[$pat];
+  try {
+    $C ??= portal_columns(CITY_DATASET);
+    $dba = $C['DOING BUSINESS AS NAME'] ?? 'doing_business_as_name'; $leg = $C['LEGAL NAME'] ?? 'legal_name'; $ad = $C['ADDRESS'] ?? 'address';
+    $ex = 'expiration_date'; foreach ($C as $label => $f) if (str_contains($label, 'EXPIRATION')) { $ex = $f; break; }
+    // licenses in force now, so a company that moved isn't counted twice
+    $r = http_get_json(CITY_API_BASE . '/resource/' . CITY_DATASET . '.json?' . http_build_query(['$select' => "count(distinct $ad) AS n",
+      '$where' => "(upper($dba) like '$pat' OR upper($leg) like '$pat') AND $ex >= '" . date('Y-m-d') . "'"]));
+    return $cache[$pat] = ((int) ($r[0]['n'] ?? 0)) >= 2;
+  } catch (Throwable $e) { return $cache[$pat] = false; }
+}
 /* step 3: the rows the browser read, added to what was kept, and the map's file */
 function portal_build_iwcc(&$log, $arg = null) {
   $file = is_array($arg) ? ($arg[1] ?? '') : '';
@@ -99,14 +131,23 @@ function portal_build_iwcc(&$log, $arg = null) {
   }
   ksort($S['d']); write_json(portal_iwcc_store_path(), $S);
   // join employers to the map
-  [$P, $W] = portal_st_places(); $memo = []; $by = []; $noName = 0; $joined = 0; $ic = 0;
+  [$P, $W] = portal_st_places(); $memo = []; $by = []; $noName = 0; $joined = 0; $ic = 0; $why = ['public' => [], 'chain' => [], 'vague' => [], 'loose' => []];
   foreach ($S['d'] as $d => [$case, $resp, $proc, $date, $mu, $kind]) {
     if ($resp === '') { $noName++; continue; }
     $U = strtoupper($resp);
     if (!array_key_exists($U, $memo)) {
       $memo[$U] = null;
       $names = array_values(array_unique(array_filter(array_merge([$resp], preg_split('/\s*\/\s*|;\s*|\s+AND\s+(?=[A-Z])|\s+(?:AKA|A\/K\/A|F\/K\/A|N\/K\/A)\s+/i', $resp)), fn($x) => strlen(trim($x)) > 3 && !preg_match('/\bINDV\b|\bINDIVIDUALLY\b/i', $x) && !portal_is_person(trim($x)))));
-      foreach ($names as $nm) { [$ids, $how] = portal_st_match(trim($nm), portal_st_cut(trim($nm)), $P, $W); if ($ids) { $memo[$U] = [$ids, $how, trim($nm)]; break; } }
+      foreach ($names as $nm) {
+        $nm = trim($nm);
+        if (portal_iwcc_public($nm)) { $why['public'][$nm] = 1; continue; }
+        if (portal_iwcc_vague($nm)) { $why['vague'][$nm] = 1; continue; }
+        [$ids, $how] = portal_st_match($nm, false, $P, $W);
+        if (!$ids) continue;
+        if ($how !== 'exact') { $why['loose'][$nm] = 1; continue; }   // (only the employer's very name: no shortened or one-letter-off names)
+        if (portal_iwcc_chain($nm)) { $why['chain'][$nm] = 1; continue; }
+        $memo[$U] = [$ids, $how, $nm]; break;
+      }
     }
     if (!$memo[$U]) continue;
     [$ids, $how, $nm] = $memo[$U]; $joined++; if ($kind === 'ic') $ic++;
@@ -129,5 +170,6 @@ function portal_build_iwcc(&$log, $arg = null) {
     ($newM ? number_format($newM) . ' monthly ' . ($newM === 1 ? 'index' : 'indexes') . ' read (' . number_format($newD) . ' new decisions)' : 'No new monthly index on the Commission\'s page') . '; ' . number_format(count($S['d'])) . ' decisions kept in all, from ' . number_format($months) . ' months' . ($from ? ' (' . date('M Y', strtotime($from)) . ' to ' . date('M Y', strtotime($to)) . ')' : ''),
     number_format($joined) . ' decisions name an employer whose name is one place on the map (' . number_format(count($sites)) . ' places), ' . number_format($ic) . ' of them Insurance Compliance penalty cases (employers without workers\' compensation insurance)',
     $failed ? 'Could not read: ' . implode(', ', $failed) . ' (tried again next time)' : 'Every index sent was read.',
+    'Not joined, because the index names the employer but not the worksite: ' . number_format(count($why['public'])) . ' public employers (the State, counties, cities, schools, courts and the like), ' . number_format(count($why['chain'])) . ' companies with City licenses at two or more Chicago addresses (' . implode(', ', array_slice(array_keys($why['chain']), 0, 12)) . (count($why['chain']) > 12 ? '…' : '') . '), ' . number_format(count($why['vague'])) . ' names too general to tell apart, and ' . number_format(count($why['loose'])) . ' names only like a place\'s',
     ($noName ? number_format($noName) . ' decisions\' case names could not be split into worker and employer and were left out. ' : '') . 'Only the employer\'s side of each case name is kept, never the worker\'s name.']];
 }
