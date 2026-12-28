@@ -1350,3 +1350,21 @@ button.unconf-key .legend-cat-count { margin-left: auto; }
 .q-help-x { position: absolute; top: 6px; right: 8px; border: 0; background: none; font-size: 20px; cursor: pointer; line-height: 1; }
 body.filter-hidden .q-help { left: 12px; }
 @media (max-width: 760px) { .q-help { left: 12px; top: calc(var(--banner-h) + 96px); } }
+
+.q-adv { width: min(860px, calc(100vw - 24px)); max-height: 82vh; }
+.q-adv h4 { margin: 14px 0 6px; font-size: 13.5px; }
+.qa-qlabel { display: block; font-weight: 600; margin-bottom: 3px; }
+#qa-q { width: 100%; box-sizing: border-box; font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; padding: 6px 8px; border: 1px solid #bbb; border-radius: 6px; }
+.qa-count { margin: 4px 0; min-height: 1.3em; } .qa-count code { font-size: 12px; }
+.qa-actions { margin: 6px 0 2px; }
+.qa-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
+.qa-row label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; font-weight: 600; }
+.qa-row select, .qa-row input { font-size: 13px; padding: 4px 6px; }
+.qa-term-l { flex: 1 1 220px; } .qa-term-l input { width: 100%; box-sizing: border-box; }
+.qa-ops { margin: 8px 0; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.qa-index { border: 1px solid #ddd; border-radius: 6px; padding: 6px; max-height: 220px; overflow: auto; display: flex; flex-wrap: wrap; gap: 4px; background: #fafafa; }
+.qa-index-head { flex-basis: 100%; font-size: 12px; margin-bottom: 2px; }
+.qa-index-item { border: 1px solid #ccd; background: #fff; border-radius: 12px; padding: 1px 8px; font-size: 12px; cursor: pointer; }
+.qa-index-item:hover { background: #eef2ff; }
+.qa-hist { width: 100%; border-collapse: collapse; font-size: 12.5px; } .qa-hist th, .qa-hist td { text-align: left; padding: 4px 6px; border-top: 1px solid #eee; vertical-align: top; }
+.qa-hist td code { font-size: 12px; word-break: break-word; } .qa-hist-act { white-space: nowrap; }

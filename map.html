@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261228o">
+<link rel="stylesheet" href="assets/style.css?v=20261228p">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -66,6 +66,26 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 </aside>
 
 <!-- above the map: search, areas (phones), distance, drawing an area (computers) -->
+<div id="q-adv" class="q-help q-adv" hidden role="dialog" aria-label="Advanced search builder">
+  <button type="button" class="q-help-x" data-q-adv aria-label="Close">&times;</button>
+  <h3>Advanced search builder</h3>
+  <label class="qa-qlabel" for="qa-q">Query box <span class="muted">(edit it here, or add terms below)</span></label>
+  <textarea id="qa-q" rows="3" spellcheck="false" placeholder='e.g. (weld* OR "metal fab*")[activity] AND =60608[zip]'></textarea>
+  <div class="qa-count" id="qa-count" aria-live="polite"></div>
+  <div class="qa-actions"><button type="button" id="qa-search" class="ctc-3d-btn">Search</button> <button type="button" id="qa-clear" class="popup-linkbtn">Clear the query</button> · <button type="button" class="popup-linkbtn" data-q-help>Search tips</button></div>
+  <h4>Add terms to the query box</h4>
+  <div class="qa-row">
+    <label>Field <select id="qa-field"></select></label>
+    <label>Match <select id="qa-match"><option value="part">Contains (also part of a word)</option><option value="word">Whole word or phrase</option><option value="begin">Begins with</option><option value="exact">Exact value (the whole field)</option></select></label>
+    <label class="qa-term-l">Term <input id="qa-term" type="text" autocomplete="off" placeholder="Enter a search term"></label>
+    <button type="button" id="qa-index" class="popup-linkbtn" title="List this field's values or words, with how many places have each">Show index</button>
+  </div>
+  <div class="qa-ops"><button type="button" class="mb-btn" data-qa-op="AND">ADD with AND</button> <button type="button" class="mb-btn" data-qa-op="OR">ADD with OR</button> <button type="button" class="mb-btn" data-qa-op="NOT">ADD with NOT</button> <span class="muted small">Enter adds with AND.</span></div>
+  <div id="qa-indexlist" class="qa-index" hidden></div>
+  <h4>History <button type="button" id="qa-hist-clear" class="popup-linkbtn">Clear history</button></h4>
+  <div id="qa-hist"></div>
+  <p class="muted small">The history is kept in this browser only.</p>
+</div>
 <div id="q-help" class="q-help" hidden role="dialog" aria-label="Search tips">
   <button type="button" class="q-help-x" data-q-help aria-label="Close">&times;</button>
   <h3>Search tips</h3>
@@ -74,16 +94,18 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     <tr><td><code>bakery OR tortilleria</code></td><td>Either word. <code>|</code> works too: <code>bakery | tortilleria</code>.</td></tr>
     <tr><td><code>bakery NOT grocery</code></td><td>The first without the second. A minus works too: <code>bakery -grocery</code>.</td></tr>
     <tr><td><code>(bakery OR panaderia) NOT grocery</code></td><td>Parentheses group terms. Without them, NOT binds first, then AND, then OR.</td></tr>
-    <tr><td><code>"auto body"</code></td><td>The words together, in that order.</td></tr>
+    <tr><td><code>"auto body"</code></td><td>Whole words, together and in that order (<code>"bake"</code> doesn't find <i>bakery</i>; <code>bake</code> does).</td></tr>
+    <tr><td><code>="little village"[hood]</code></td><td>The whole field is exactly that (an exact value).</td></tr>
+    <tr><td><code>#1 AND #3</code></td><td>Searches from the history (Advanced), combined.</td></tr>
     <tr><td><code>weld*</code></td><td>Words beginning with it: <i>weld, welder, welding</i>.</td></tr>
     <tr><td><code>bakery[name]</code></td><td>Only in one field. A tag also follows a phrase or parentheses: <code>(bakery OR panaderia)[name]</code>.</td></tr>
   </table>
-  <p><b>Fields:</b> <code>[name]</code> business and legal names, <code>[legal]</code> legal name, <code>[address]</code>, <code>[zip]</code>, <code>[area]</code> community area, <code>[hood]</code> neighborhood, <code>[naics]</code> industry code and title, <code>[activity]</code> business activity and license descriptions, <code>[license]</code> City licenses, <code>[source]</code> the data sources a place is found in (<code>osha[source]</code>, <code>"wage and hour"[source]</code>).</p>
+  <p><b>Fields:</b> <code>[name]</code> business and legal names, <code>[legal]</code> legal name, <code>[address]</code>, <code>[zip]</code>, <code>[ward]</code>, <code>[area]</code> community area, <code>[hood]</code> neighborhood, <code>[naics]</code> industry code and title, <code>[sector]</code> industry sector, <code>[activity]</code> business activity and license descriptions, <code>[license]</code> City licenses, <code>[source]</code> the data sources a place is found in (<code>osha[source]</code>, <code>"wage and hour"[source]</code>), <code>[id]</code> record, account or license number.</p>
   <p><b>Examples:</b> <code>(weld* OR "metal fab*") 60623[zip]</code> · <code>restaurant[activity] AND osha[source]</code> · <code>(warehouse OR logistics) NOT amazon</code></p>
 </div>
 <div class="mapbar" id="mapbar" role="search" aria-label="Search and narrow the map">
   <input id="sidebar-search" type="search" placeholder="Search: bakery OR tortilleria, &quot;auto body&quot;, 60623[zip]…" title="Search names, addresses and activities. AND, OR, NOT, parentheses, &quot;phrases&quot;, word* and [field] tags work as in PubMed; see Search tips." autocomplete="off" aria-label="Search establishments (AND, OR, NOT, quotes, word*, [field] tags)">
-  <button type="button" class="mb-btn q-help-btn" data-q-help aria-expanded="false" aria-controls="q-help" title="How to search">Search tips</button>
+  <button type="button" class="mb-btn q-help-btn" data-q-adv aria-controls="q-adv" title="Build a search by field, see each field's values, and keep a history of searches">Advanced</button><button type="button" class="mb-btn q-help-btn" data-q-help aria-expanded="false" aria-controls="q-help" title="How to search">Tips</button>
   <div class="mb-btns">
     <button type="button" class="mb-btn mb-areas" id="mb-areas" aria-haspopup="true" aria-expanded="false" aria-controls="mb-areas-pop"><span id="mb-areas-label">Areas</span> &#9662;</button>
     <button type="button" class="mb-btn" id="mb-dist" aria-haspopup="true" aria-expanded="false" aria-controls="mb-dist-pop">&#8982; <span id="mb-dist-label">Distance</span></button>
@@ -117,7 +139,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <section class="dir-main dir-view" id="dir-view" aria-label="A to Z directory" hidden>
   <div class="dir-controls">
     <label for="d-search">Search
-      <input id="d-search" type="search" placeholder="bakery OR tortilleria, &quot;auto body&quot;, 60623[zip]…" title="AND, OR, NOT, parentheses, &quot;phrases&quot;, word* and [field] tags work as in PubMed; see Search tips." autocomplete="off"> <button type="button" class="popup-linkbtn" data-q-help aria-controls="q-help">Search tips</button>
+      <input id="d-search" type="search" placeholder="bakery OR tortilleria, &quot;auto body&quot;, 60623[zip]…" title="AND, OR, NOT, parentheses, &quot;phrases&quot;, word* and [field] tags work as in PubMed; see Search tips." autocomplete="off"> <button type="button" class="popup-linkbtn" data-q-adv aria-controls="q-adv">Advanced search</button> · <button type="button" class="popup-linkbtn" data-q-help aria-controls="q-help">Search tips</button>
     </label>
     <label class="dir-check" for="d-inactive"><input type="checkbox" id="d-inactive"> <span id="d-inactive-l">Include inactive</span></label>
     <div class="dir-sort-wrap"><span class="dir-sort-label" id="d-sort-label">Sort by</span>
@@ -168,7 +190,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20261228o"></script>
+<script src="assets/common.js?v=20261228p"></script>
 <script>
 (async function () {
   'use strict';
@@ -250,7 +272,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20261228o').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20261228p').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1057,43 +1079,62 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   /* the search box: a small query language in the spirit of PubMed's
        words           all of them (bakery pilsen = bakery AND pilsen); a word matches inside longer words
        AND, OR, NOT    and parentheses: (bakery OR tortilleria) NOT grocery; | for OR, a leading - for NOT
-       "a phrase"      the words together, in that order
-       word*           words beginning with it (bak* = bakery, bakeries, baked)
+       "words"         whole words, together and in that order ("bake" doesn't find bakery)
+       word*, "a b*"   words beginning with it (bak* = bakery, bakeries, baked)
+       =term           the whole field is the term (="little village"[hood], =60623[zip])
        term[field]     only in that field, also after a phrase or a parenthesis: (bakery OR panaderia)[name]
-     Fields: name, legal, address, zip, area (community area), hood (neighborhood), naics, activity, license, source. */
-  const Q_FIELDS = { name: 'name', ti: 'name', title: 'name', legal: 'legal', address: 'address', ad: 'address', addr: 'address', zip: 'zip',
-    area: 'area', ca: 'area', community: 'area', hood: 'hood', neighborhood: 'hood', nb: 'hood', naics: 'naics', industry: 'naics', activity: 'activity', act: 'activity',
-    license: 'license', lic: 'license', source: 'source', src: 'source', sources: 'source', all: 'all' };
+       #3              search 3 of the search history (the advanced search builder's)
+     Fields: name, legal, address, zip, ward, area (community area), hood (neighborhood), naics, sector, activity,
+     license, source, id. */
+  const Q_FIELDS = { name: 'name', ti: 'name', title: 'name', legal: 'legal', address: 'address', ad: 'address', addr: 'address', zip: 'zip', ward: 'ward',
+    area: 'area', ca: 'area', community: 'area', hood: 'hood', neighborhood: 'hood', nb: 'hood', naics: 'naics', industry: 'naics', sector: 'sector',
+    activity: 'activity', act: 'activity', license: 'license', lic: 'license', source: 'source', src: 'source', sources: 'source', id: 'id', all: 'all' };
+  const Q_LABEL = { all: 'All fields', name: 'Name (business and legal)', legal: 'Legal name', address: 'Address', zip: 'ZIP code', ward: 'Ward', area: 'Community area', hood: 'Neighborhood',
+    naics: 'Industry (NAICS code and title)', sector: 'Industry sector', activity: 'Business activity (and license descriptions)', license: 'City license types', source: 'Data source', id: 'Record or account ID' };
+  const qSplit = (s) => GL.clean(s).split(/\s*;\s*/).filter(Boolean);
+  // a place's values in a field (as written)
+  function qValues(r, f) {
+    switch (f) {
+      case 'name': return [r._name, GL.clean(r['LEGAL NAME']), ...(r._merged || []).map((m) => m.name)].filter(Boolean);
+      case 'legal': return [GL.clean(r['LEGAL NAME'])].filter(Boolean);
+      case 'address': return [r.ADDRESS].filter(Boolean);
+      case 'zip': return [GL.clean(r['ZIP CODE']).slice(0, 5)].filter(Boolean);
+      case 'ward': return [GL.clean(r.WARD)].filter(Boolean);
+      case 'area': return [r['COMMUNITY AREA NAME']].filter(Boolean);
+      case 'hood': return [r.NEIGHBORHOOD].filter(Boolean);
+      case 'naics': return [r['NAICS CODE'] && `${r['NAICS CODE']} ${r['NAICS TITLE'] || ''}`.trim(), r['NAICS 8-DIGIT'] && `${r['NAICS 8-DIGIT']} ${r['NAICS 8-DIGIT TITLE'] || ''}`.trim()].filter(Boolean);
+      case 'sector': return [r['NAICS SECTOR']].filter(Boolean);
+      case 'activity': return [...qSplit(r['PRIMARY BUSINESS ACTIVITY']), r['NAICS TITLE'], ...qSplit(r.multiple_license_descriptions || r['PRIMARY LICENSE DESCRIPTION'])].filter(Boolean);
+      case 'license': return qSplit(r.multiple_license_descriptions || r['PRIMARY LICENSE DESCRIPTION']);
+      case 'source': return GL.sourcesOf ? GL.sourcesOf(r) : [];
+      case 'id': return [r._id, ...qSplit(r.all_site_ids), GL.clean(r['ACCOUNT NUMBER']), GL.clean(r['LICENSE NUMBER'])].filter(Boolean);
+      default: return [];
+    }
+  }
   function qField(r, f) {
     if (!f || f === 'all') return r._search || '';
     const c = r._sf || (r._sf = {});
-    if (c[f] != null) return c[f];
-    const j = (a) => a.filter(Boolean).join(' ').toLowerCase();
-    return (c[f] = f === 'name' ? j([r._name, GL.clean(r['LEGAL NAME']), ...(r._merged || []).map((m) => m.name)])
-      : f === 'legal' ? j([GL.clean(r['LEGAL NAME'])])
-      : f === 'address' ? j([r.ADDRESS, r.CITY])
-      : f === 'zip' ? j([r['ZIP CODE']])
-      : f === 'area' ? j([r['COMMUNITY AREA NAME'], r['COMMUNITY AREA']])
-      : f === 'hood' ? j([r.NEIGHBORHOOD])
-      : f === 'naics' ? j([r['NAICS CODE'], r['NAICS TITLE'], r['NAICS 8-DIGIT'], r['NAICS 8-DIGIT TITLE'], r['NAICS SECTOR']])
-      : f === 'activity' ? j([r['PRIMARY BUSINESS ACTIVITY'], r['NAICS TITLE'], r['NAICS 8-DIGIT TITLE'], r.multiple_license_descriptions, r['PRIMARY LICENSE DESCRIPTION']])
-      : f === 'license' ? j([r.multiple_license_descriptions, r['PRIMARY LICENSE DESCRIPTION'], r.multiple_licenses, r['PRIMARY LICENSE CODE']])
-      : f === 'source' ? j(GL.sourcesOf ? GL.sourcesOf(r) : [])
-      : r._search || '');
+    return c[f] != null ? c[f] : (c[f] = qValues(r, f).join(' \u2022 ').toLowerCase());
   }
+  function qExact(r, f, t) { const c = r._sx || (r._sx = {}); const k = f || 'all'; const set = c[k] || (c[k] = new Set((k === 'all' ? Object.keys(Q_LABEL).filter((x) => x !== 'all').flatMap((x) => qValues(r, x)) : qValues(r, k)).map((v) => String(v).toLowerCase().trim()))); return set.has(t); }
   const qEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  function qCompile(q) {
-    // tokens: ( ) OR AND NOT [field] "phrase" word
-    const toks = []; let i = 0; const s = String(q || '');
+  const Q_HIST_KEY = 'gl-search-history';
+  function qHistory() { try { return JSON.parse(localStorage.getItem(Q_HIST_KEY) || '[]'); } catch (e) { return []; } }
+  function qCompile(q0) {
+    // #n: a search of the history, in parentheses (once over, so a search can't call itself)
+    const H = qHistory(); let s = String(q0 || '');
+    for (let k = 0; k < 3 && /#\d+/.test(s); k++) s = s.replace(/#(\d+)/g, (m, n) => { const h = H.find((x) => String(x.n) === n); return h ? `(${h.q})` : ''; });
+    const toks = []; let i = 0;
     while (i < s.length) {
       const ch = s[i];
       if (/\s/.test(ch)) { i++; continue; }
       if (ch === '(' || ch === ')') { toks.push({ k: ch }); i++; continue; }
       if (ch === '|') { toks.push({ k: 'OR' }); i++; continue; }
+      if (ch === '=') { toks.push({ k: 'EQ' }); i++; continue; }
       if (ch === '[') { const e = s.indexOf(']', i); const name = s.slice(i + 1, e < 0 ? s.length : e).trim().toLowerCase(); toks.push({ k: 'F', f: Q_FIELDS[name] || null, raw: name }); i = e < 0 ? s.length : e + 1; continue; }
       if (ch === '"') { const e = s.indexOf('"', i + 1); toks.push({ k: 'T', t: s.slice(i + 1, e < 0 ? s.length : e).replace(/\s+/g, ' ').trim().toLowerCase(), phrase: true }); i = e < 0 ? s.length : e + 1; continue; }
       if (ch === '-' && i + 1 < s.length && !/[\s-]/.test(s[i + 1]) && (i === 0 || /[\s(]/.test(s[i - 1]))) { toks.push({ k: 'NOT' }); i++; continue; }
-      let j = i; while (j < s.length && !/[\s()"[|]/.test(s[j])) j++;
+      let j = i; while (j < s.length && !/[\s()"[|=]/.test(s[j])) j++;
       const w = s.slice(i, j); i = j;
       const up = w.toUpperCase();
       if (up === 'AND' || up === 'OR' || up === 'NOT') toks.push({ k: up }); else toks.push({ k: 'T', t: w.toLowerCase() });
@@ -1102,10 +1143,16 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     const peek = () => toks[p], next = () => toks[p++];
     const withField = (n) => { while (peek() && peek().k === 'F') { const f = next(); if (!f.f) bad.push(`[${f.raw}]`); else n = { op: 'FIELD', f: f.f, a: n }; } return n; };
     function primary() {
+      let eq = false; if (peek() && peek().k === 'EQ') { next(); eq = true; }
       const t = peek(); if (!t) return null;
       if (t.k === '(') { next(); const e = orExpr(); if (peek() && peek().k === ')') next(); return withField(e || { op: 'TRUE' }); }
-      if (t.k === 'T') { next(); if (!t.t) return withField({ op: 'TRUE' }); const wild = t.t.length > 1 && t.t.endsWith('*'); const term = wild ? t.t.slice(0, -1) : t.t;   // (a phrase may end in * too: "metal fab*")
-        return withField({ op: 'TERM', t: term, wild, phrase: !!t.phrase, re: wild ? new RegExp('(^|[^a-z0-9])' + qEsc(term)) : null }); }
+      if (t.k === 'T') {
+        next(); if (!t.t) return withField({ op: 'TRUE' });
+        const wild = !eq && t.t.length > 1 && t.t.endsWith('*'); const term = wild ? t.t.slice(0, -1) : t.t;
+        // a phrase: whole words (a word boundary before it, and after it unless it ends in *); a word: anywhere, or at a word's start with *
+        const re = t.phrase ? new RegExp('(^|[^a-z0-9])' + qEsc(term) + (wild ? '' : '($|[^a-z0-9])')) : wild ? new RegExp('(^|[^a-z0-9])' + qEsc(term)) : null;
+        return withField({ op: 'TERM', t: term, wild, phrase: !!t.phrase, eq, re });
+      }
       return null;
     }
     function notExpr() { if (peek() && peek().k === 'NOT') { next(); const a = notExpr(); return a ? { op: 'NOT', a } : null; } return primary(); }
@@ -1130,10 +1177,10 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
         case 'OR': return ev(n.a, r, f) || ev(n.b, r, f);
         case 'NOT': return !ev(n.a, r, f);
         case 'FIELD': return ev(n.a, r, n.f);
-        default: { const text = qField(r, f); return n.re ? n.re.test(text) : text.includes(n.t); }
+        default: { if (n.eq) return qExact(r, f, n.t); const text = qField(r, f); return n.re ? n.re.test(text) : text.includes(n.t); }
       }
     };
-    const show = (n) => n.op === 'TERM' ? (n.phrase ? `"${n.t}${n.wild ? '*' : ''}"` : n.t + (n.wild ? '*' : '')) : n.op === 'NOT' ? 'NOT ' + show(n.a) : n.op === 'FIELD' ? (n.a.op === 'TERM' ? show(n.a) : `(${show(n.a)})`) + `[${n.f}]`
+    const show = (n) => n.op === 'TERM' ? (n.eq ? '=' : '') + (n.phrase || (n.eq && /\s/.test(n.t)) ? `"${n.t}${n.wild ? '*' : ''}"` : n.t + (n.wild ? '*' : '')) : n.op === 'NOT' ? 'NOT ' + show(n.a) : n.op === 'FIELD' ? (n.a.op === 'TERM' ? show(n.a) : `(${show(n.a)})`) + `[${n.f}]`
       : n.op === 'TRUE' ? '' : `${n.a.op === 'OR' && n.op === 'AND' ? '(' + show(n.a) + ')' : show(n.a)} ${n.op} ${n.b.op === 'OR' && n.op === 'AND' ? '(' + show(n.b) + ')' : show(n.b)}`;
     return { test: tree ? (r) => ev(tree, r, null) : () => true, text: tree ? show(tree) : '', bad };
   }
@@ -3541,6 +3588,102 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   setTimeout(() => distStatus(), 0);
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-q-help]'); if (!b) return; const h = $('q-help'); h.hidden = !h.hidden; document.querySelectorAll('[data-q-help][aria-expanded]').forEach((x) => x.setAttribute('aria-expanded', String(!h.hidden))); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('q-help').hidden) $('q-help').hidden = true; });
+  /* ---- the advanced search builder (in the spirit of PubMed's): add terms by field and kind of match, look through a
+     field's index of values with their counts, edit the query, and keep a numbered history to search again or combine */
+  const QA_ENUM = new Set(['zip', 'ward', 'area', 'hood', 'naics', 'sector', 'activity', 'license', 'source']);
+  const qaBase = () => (state.inactive ? data : data.filter((r) => !GL.isInactive(r) || r._site));
+  const qaIdx = {};
+  function qaIndex(f) {
+    if (qaIdx[f]) return qaIdx[f];
+    const m = new Map(), words = !QA_ENUM.has(f);
+    data.forEach((r) => {
+      const seen = new Set();
+      qValues(r, f).forEach((v) => {
+        (words ? String(v).toLowerCase().split(/[^a-z0-9'&#-]+/).filter((w) => w.length > 1) : [String(v).trim()]).forEach((k) => { const key = words ? k : k; if (!key || seen.has(key.toLowerCase())) return; seen.add(key.toLowerCase()); m.set(key, (m.get(key) || 0) + 1); });
+      });
+    });
+    return (qaIdx[f] = [...m.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))));
+  }
+  function qaTerm(t, match, f) {
+    t = t.trim().replace(/"/g, ''); if (!t) return '';
+    const kw = (w) => (/^(and|or|not)$/i.test(w) ? `"${w}"` : w);
+    let out;
+    if (match === 'word') out = `"${t}"`;
+    else if (match === 'begin') out = /\s/.test(t) ? `"${t}*"` : `${t}*`;
+    else if (match === 'exact') out = `="${t}"`;
+    else { const w = t.split(/\s+/).map(kw); out = w.length > 1 ? `(${w.join(' AND ')})` : w[0]; }
+    return f && f !== 'all' ? `${out}[${f}]` : out;
+  }
+  function qaCount(q) { if (!q.trim()) return null; const c = qCompile(q.toLowerCase()); let n = 0; qaBase().forEach((r) => { try { if (c.test(r)) n++; } catch (e) {} }); return { n, c }; }
+  let qaT = null;
+  function qaRefresh() {
+    clearTimeout(qaT);
+    qaT = setTimeout(() => {
+      const q = $('qa-q').value, r = qaCount(q);
+      $('qa-count').innerHTML = !r ? 'Type a query, or add terms below.' : `<b>${r.n.toLocaleString()}</b> place${r.n === 1 ? '' : 's'} match${r.n === 1 ? 'es' : ''}, before the map's other filters${state.inactive ? ' (inactive places included)' : ''}.` +
+        (r.c.text && r.c.text !== q.trim().toLowerCase() ? ` <span class="muted">Read as: <code>${GL.esc(r.c.text)}</code></span>` : '') + (r.c.bad.length ? ` <span class="ce-err">Unknown field ${GL.esc(r.c.bad.join(', '))} ignored.</span>` : '');
+    }, 250);
+  }
+  function qaHistAdd(q, n) {
+    q = String(q || '').trim(); if (!q) return;
+    const H = qHistory(); if (H.length && H[H.length - 1].q === q) return;
+    const id = (H.reduce((a, h) => Math.max(a, h.n), 0) || 0) + 1;
+    H.push({ n: id, q, count: n, t: Date.now() }); while (H.length > 60) H.shift();
+    try { localStorage.setItem(Q_HIST_KEY, JSON.stringify(H)); } catch (e) {}
+    qaHistRender();
+  }
+  function qaHistRender() {
+    const box = $('qa-hist'); if (!box) return; const H = qHistory().slice().reverse();
+    box.innerHTML = !H.length ? '<p class="muted small">Searches you run show here, numbered, to search again or to combine: <code>#1 AND #3</code>.</p>' :
+      `<table class="qa-hist"><thead><tr><th>Search</th><th>Query</th><th>Places</th><th>Time</th><th></th></tr></thead><tbody>${H.map((h) => `<tr><td>#${h.n}</td><td><code>${GL.esc(h.q)}</code></td><td>${h.count != null ? Number(h.count).toLocaleString() : ''}</td>` +
+      `<td>${new Date(h.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</td><td class="qa-hist-act"><button type="button" class="popup-linkbtn" data-qa-hadd="AND" data-n="${h.n}" title="Add #${h.n} to the query with AND">AND</button> <button type="button" class="popup-linkbtn" data-qa-hadd="OR" data-n="${h.n}">OR</button> <button type="button" class="popup-linkbtn" data-qa-hadd="NOT" data-n="${h.n}">NOT</button> · <button type="button" class="popup-linkbtn" data-qa-hrun="${h.n}">Search</button> <button type="button" class="popup-linkbtn" data-qa-hdel="${h.n}" aria-label="Delete #${h.n}">&times;</button></td></tr>`).join('')}</tbody></table>`;
+  }
+  function qaAdd(op, piece) {
+    if (!piece) return; const box = $('qa-q'), cur = box.value.trim();
+    box.value = !cur ? (op === 'NOT' ? `NOT ${piece}` : piece) : `${/\s/.test(cur) && !/^\(.*\)$/.test(cur) ? `(${cur})` : cur} ${op} ${piece}`;
+    qaRefresh();
+  }
+  function qaShowIndex() {
+    const f = $('qa-field').value === 'all' ? 'name' : $('qa-field').value, t = $('qa-term').value.trim().toLowerCase(), words = !QA_ENUM.has(f);
+    const list = qaIndex(f).filter(([k]) => !t || (words ? String(k).startsWith(t) : String(k).toLowerCase().includes(t))).slice(0, 200);
+    const box = $('qa-indexlist'); box.hidden = false;
+    box.innerHTML = `<div class="qa-index-head">${GL.esc(Q_LABEL[f])}: ${words ? 'words' : 'values'}${t ? ` ${words ? 'beginning with' : 'containing'} “${GL.esc(t)}”` : ''}, with the number of places (${list.length === 200 ? 'the first 200' : list.length.toLocaleString()}). Click one to use it.</div>` +
+      (list.length ? list.map(([k, n]) => `<button type="button" class="qa-index-item" data-qa-pick="${GL.esc(k)}" data-qa-words="${words ? 1 : 0}">${GL.esc(k)} <span class="muted">${n.toLocaleString()}</span></button>`).join('') : '<span class="muted">None.</span>');
+  }
+  function qaOpen() {
+    const p = $('q-adv'); if (!p.hidden) { p.hidden = true; return; }
+    $('qa-field').innerHTML = Object.entries(Q_LABEL).map(([k, v]) => `<option value="${k}">${GL.esc(v)}</option>`).join('');
+    $('qa-q').value = $('sidebar-search').value.trim(); $('qa-indexlist').hidden = true;
+    p.hidden = false; qaRefresh(); qaHistRender(); $('qa-term').focus();
+  }
+  function qaRun(q) {
+    q = String(q || '').trim(); const r = qaCount(q);
+    $('sidebar-search').value = q; if ($('d-search')) $('d-search').value = q;
+    state.q = q.toLowerCase(); applyFilters(); if (q) qaHistAdd(q, r ? r.n : null);
+    $('q-adv').hidden = true;
+  }
+  document.addEventListener('click', (e) => {
+    const t = e.target;
+    if (t.closest('[data-q-adv]')) { qaOpen(); return; }
+    if (!t.closest('#q-adv')) return;
+    const op = t.closest('[data-qa-op]'); if (op) { qaAdd(op.dataset.qaOp, qaTerm($('qa-term').value, $('qa-match').value, $('qa-field').value)); $('qa-term').value = ''; $('qa-term').focus(); return; }
+    if (t.closest('#qa-index')) { qaShowIndex(); return; }
+    const pk = t.closest('[data-qa-pick]'); if (pk) { $('qa-term').value = pk.dataset.qaPick; $('qa-match').value = pk.dataset.qaWords === '1' ? 'word' : 'exact'; $('qa-indexlist').hidden = true; $('qa-term').focus(); return; }
+    if (t.closest('#qa-search')) { qaRun($('qa-q').value); return; }
+    if (t.closest('#qa-clear')) { $('qa-q').value = ''; qaRefresh(); return; }
+    const ha = t.closest('[data-qa-hadd]'); if (ha) { qaAdd(ha.dataset.qaHadd, `#${ha.dataset.n}`); return; }
+    const hr = t.closest('[data-qa-hrun]'); if (hr) { const h = qHistory().find((x) => String(x.n) === hr.dataset.qaHrun); if (h) qaRun(h.q); return; }
+    const hd = t.closest('[data-qa-hdel]'); if (hd) { try { localStorage.setItem(Q_HIST_KEY, JSON.stringify(qHistory().filter((x) => String(x.n) !== hd.dataset.qaHdel))); } catch (er) {} qaHistRender(); return; }
+    if (t.closest('#qa-hist-clear')) { try { localStorage.removeItem(Q_HIST_KEY); } catch (er) {} qaHistRender(); }
+  });
+  document.addEventListener('input', (e) => { if (e.target.id === 'qa-q') qaRefresh(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && $('q-adv') && !$('q-adv').hidden) $('q-adv').hidden = true;
+    if (e.key === 'Enter' && e.target.id === 'qa-term') { e.preventDefault(); qaAdd('AND', qaTerm($('qa-term').value, $('qa-match').value, $('qa-field').value)); $('qa-term').value = ''; }
+    if (e.key === 'Enter' && e.target.id === 'qa-q' && !e.shiftKey) { e.preventDefault(); qaRun($('qa-q').value); }
+  });
+  // searches typed in the search boxes go into the history too (when Enter is pressed or the box is left)
+  ['sidebar-search', 'd-search'].forEach((id) => { const el = $(id); if (el) el.addEventListener('change', () => { const q = el.value.trim(); if (q) { const r = qaCount(q); qaHistAdd(q, r ? r.n : null); } }); });
   let searchT; $('sidebar-search').addEventListener('input', (e) => { clearTimeout(searchT); searchT = setTimeout(() => { state.q = e.target.value.trim().toLowerCase(); applyFilters(); }, 150); });
 
   /* The two side columns fold away (desktop), giving their width to the map. Folded, each leaves a labeled tab on the
