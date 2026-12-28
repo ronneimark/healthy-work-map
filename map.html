@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261228s">
+<link rel="stylesheet" href="assets/style.css?v=20261228t">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -190,7 +190,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20261228s"></script>
+<script src="assets/common.js?v=20261228t"></script>
 <script>
 (async function () {
   'use strict';
@@ -272,7 +272,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20261228s').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20261228t').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -2106,7 +2106,51 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   map.addLayer(clusterGroup);
 
   // pointing at a marker or a place in a list: its name and every data source it is found in
+  /* The lists' tooltips (a place's name and sources; the directory's Source column) float beside the pointer, on the side
+     of it with the most room for all of the tooltip */
+  const hoverTip = document.createElement('div'); hoverTip.className = 'hover-tip biz-tip'; hoverTip.setAttribute('role', 'tooltip'); hoverTip.hidden = true;
+  document.body.appendChild(hoverTip);
+  let hoverOn = null;
+  function showHoverTip(el, html, x, y) {
+    hoverTip.innerHTML = html; hoverTip.hidden = false; hoverTip.style.left = '0px'; hoverTip.style.top = '0px';
+    const w = hoverTip.offsetWidth, h = hoverTip.offsetHeight, W = innerWidth, H = innerHeight, g = 14;
+    const d = bestSide({ top: y - g, bottom: H - y - g, left: x - g, right: W - x - g }, w, h);
+    let L = d === 'left' ? x - g - w : d === 'right' ? x + g : x - w / 2, T = d === 'top' ? y - g - h : d === 'bottom' ? y + g : y - h / 2;
+    L = Math.max(4, Math.min(L, W - w - 4)); T = Math.max(4, Math.min(T, H - h - 4));
+    hoverTip.style.left = L + 'px'; hoverTip.style.top = T + 'px'; hoverTip.dataset.side = d;
+  }
+  const hideHoverTip = () => { hoverTip.hidden = true; hoverOn = null; };
+  document.addEventListener('mouseover', (e) => {
+    const t = e.target instanceof Element ? e.target : null; if (!t) return;
+    const src = t.closest('.src-sum'), row = t.closest('[data-row-tip]'), el = src || row;
+    if (!el) { if (hoverOn) hideHoverTip(); return; }
+    if (el === hoverOn) return;
+    let html = '';
+    if (src) { const st = src.querySelector('.src-tip'); html = st ? st.innerHTML : ''; }
+    else { const r = byId.get(row.dataset.siteId); html = r ? bizTip(r) : ''; }
+    if (!html) { hideHoverTip(); return; }
+    hoverOn = el; showHoverTip(el, html, e.clientX, e.clientY);
+  });
+  document.addEventListener('scroll', () => { if (hoverOn) hideHoverTip(); }, true);
+  document.addEventListener('mousedown', () => { if (hoverOn) hideHoverTip(); }, true);
   function bizTip(r) { const S = GL.sourcesOf(r); return `<b>${GL.esc(r._name)}</b>` + (S.length ? `<span class="biz-tip-src">${S.map((x) => GL.esc(x)).join('<br>')}</span>` : ''); }
+  // a marker's tooltip opens on the side of the marker with the most room for all of it (above, below, left or right)
+  const TIP_SIDES = ['top', 'bottom', 'right', 'left'];
+  function bestSide(room, w, h) {
+    // room: space on each side of the point, and across it ({top, bottom, left, right}); the side where the whole tip fits with the most to spare
+    const score = (d) => (d === 'top' || d === 'bottom')
+      ? Math.min(room[d] - h, Math.min(room.left, room.right) - w / 2 + Math.min(room[d] - h, 0))
+      : Math.min(room[d] - w, Math.min(room.top, room.bottom) - h / 2 + Math.min(room[d] - w, 0));
+    return TIP_SIDES.reduce((a, d) => (score(d) > score(a) ? d : a), TIP_SIDES[0]);
+  }
+  function roomyTip(m, tt) {
+    const el = tt.getElement(); if (!el) return;
+    const p = map.latLngToContainerPoint(m.getLatLng()), sz = map.getSize(), S = MARKER_TOTAL_SIZE / 2, g = S + 12;
+    const d = bestSide({ top: p.y - g, bottom: sz.y - p.y - g, left: p.x - g, right: sz.x - p.x - g }, el.offsetWidth, el.offsetHeight);
+    if (tt.options.direction === d) return;
+    tt.options.direction = d; tt.options.offset = { top: [0, -S], bottom: [0, S], left: [-S, 0], right: [S, 0] }[d];
+    tt.update();
+  }
   const srcTitle = (r) => { const S = GL.sourcesOf(r); return S.length ? `${r._name}\nFound in: ${S.join(', ')}` : r._name; };
   const byId = new Map(), markerById = new Map();
   inactiveRows.forEach((r) => { r._id = GL.idOf(r); r._name = GL.nameOf(r);
@@ -2117,6 +2161,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     if (!isFinite(lat) || !isFinite(lng)) return;
     const m = L.marker([lat, lng], { icon: markerIcon(r), keyboard: true, alt: [r._name, r.ADDRESS].filter(Boolean).join(', ') + (r._inactive ? ' (inactive)' : ''), opacity: r._inactive ? 0.5 : 1 });
     m.bindTooltip(() => bizTip(r), { direction: 'top', offset: [0, -MARKER_TOTAL_SIZE / 2], className: 'biz-tip' });   // its name, and the sources it is found in
+    m.on('tooltipopen', (e) => roomyTip(m, e.tooltip));
     m.bindPopup(() => GL.recordHTML(r, { origin: myPos, originLabel: originKind === 'pick' ? 'the point you picked' : 'your location', dist: myPos ? r._dist : null }), popupSizeOptions());
     // the license details come a moment later (see GL.ensureDetail); the popup is redrawn with them if it is still open
     m.on('popupopen', () => { if (GL.isMobileView() && sheetState !== 'peek') setSheet('peek'); if (GL.needsDetail(r)) GL.ensureDetail(r).then(() => { if (m.isPopupOpen()) { m.getPopup().update(); fitPopupHeight(m.getPopup()); } }); });
@@ -3511,7 +3556,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   const letterOf = (r) => { const c = sortKey(r).charAt(0); return /[A-Z]/.test(c) ? c : '#'; };
   const fmtMi = (d) => (d < 0.1 ? `${Math.round(d * 5280 / 10) * 10} ft` : `${d.toFixed(d < 10 ? 2 : 1)} mi`);
   function rowHtml(r) {
-    return `<li><a href="#" data-site-id="${GL.esc(r._id)}" title="${GL.esc(srcTitle(r))}">${GL.smallMarkerHtml(r, 20)}<span style="min-width:0">
+    return `<li><a href="#" data-site-id="${GL.esc(r._id)}" data-row-tip="1" aria-label="${GL.esc(srcTitle(r))}">${GL.smallMarkerHtml(r, 20)}<span style="min-width:0">
       <span class="sb-name">${GL.esc(r._name)}${myPos && r._dist != null ? `<span class="sb-dist-tag">${fmtMi(r._dist)}</span>` : ''}</span><span class="sb-address">${GL.esc(GL.addrOf(r))}</span>
       <span class="sb-city">${GL.esc(GL.industryOf(r))} &middot; ${GL.esc(GL.titleCase(r.NEIGHBORHOOD))}</span>
       <span class="sb-search-only">${GL.esc(GL.titleCaseName(r['LEGAL NAME']))}</span></span></a></li>`;
@@ -3937,7 +3982,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     if (!force && sig === nearbySig) return;
     nearbySig = sig;
     $('nearby-status').textContent = list.length ? `Nearest ${list.length} establishments matching the filters` : 'No establishments match these filters.';
-    $('nearby-list').innerHTML = list.map(({ r, d, b }) => `<div class="gl-panel-row" data-site-id="${GL.esc(r._id)}" title="${GL.esc(srcTitle(r))}">
+    $('nearby-list').innerHTML = list.map(({ r, d, b }) => `<div class="gl-panel-row" data-site-id="${GL.esc(r._id)}" data-row-tip="1" aria-label="${GL.esc(srcTitle(r))}">
       ${GL.smallMarkerHtml(r, 20)}<span class="nm">${GL.esc(r._name)}</span>
       <a class="ctc-3d-btn ctc-dir-btn icon-only" href="${GL.esc(GL.directionsHref(r, myPos))}" target="_blank" rel="noopener" aria-label="Directions to ${GL.esc(r._name)}" title="Directions">${carSvg}</a>
       <span class="nearby-dist">${d >= 0.1 ? arrowHtml(b) : ''}${d.toFixed(1)} mi</span><span class="ad">${GL.esc(GL.addrOf(r))}</span></div>`).join('');
@@ -4507,7 +4552,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
         keys.map((k) => { const rs = groups.get(k), all = dirOpen.has(k) || rs.length <= DIR_CAP + 20;
           return `<section class="dir-group"${sortBy === 'az' ? ` id="dg-${k === '#' ? 'num' : k}"` : ''}>` + head(k, rs.length) + (all ? rs : rs.slice(0, DIR_CAP)).map((r) => {
             const legal = GL.titleCaseName(r['LEGAL NAME']), ca = caName(r);
-            return `<button type="button" class="dir-row${r._inactive ? ' dir-inactive' : ''}" data-site-id="${GL.esc(r._id)}" title="${GL.esc(srcTitle(r))}">${GL.smallMarkerHtml(r, 20)}
+            return `<button type="button" class="dir-row${r._inactive ? ' dir-inactive' : ''}" data-site-id="${GL.esc(r._id)}" data-row-tip="1" aria-label="${GL.esc(srcTitle(r))}">${GL.smallMarkerHtml(r, 20)}
               <span><b>${GL.esc(r._name)}</b>${r._unconfirmed ? ` <span class="unconf-tag">${r._unconfirmed.stale ? 'Unconfirmed · may no longer be here' : 'Unconfirmed'}</span>` : ''}${legal && legal.toUpperCase() !== r._name.toUpperCase() ? `<span class="legal">${GL.esc(legal)}</span>` : ''}</span>
               <span>${GL.esc(GL.addrOf(r))}<span class="muted">${GL.esc([GL.titleCase(r.NEIGHBORHOOD), ca && ca.toUpperCase() !== String(r.NEIGHBORHOOD || '').toUpperCase() ? ca : ''].filter(Boolean).join(' \u00b7 '))}</span></span>
               <span>${GL.esc(GL.industryOf(r))}<span class="muted">${GL.esc(GL.sectorOf(r))}</span></span>

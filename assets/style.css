@@ -1287,7 +1287,7 @@ body.has-chips .mapbar #sidebar-search { flex: 1 1 160px; max-width: 520px; }   
 .src-tip b { display: block; margin-bottom: 3px; }
 .src-tip span { display: block; }
 .src-tip span::before { content: "\2022  "; color: #888; }
-.src-sum:hover .src-tip, .dir-row:focus-visible .src-tip { display: block; }
+.dir-row:focus-visible .src-tip { display: block; }
 .idfpr-zip-label { display: flex !important; align-items: center; justify-content: center; font: 700 11.5px/1 var(--font, sans-serif); color: #3b1f66; background: rgba(255,255,255,.9); border: 1.5px solid #5b3a8c; border-radius: 9px; pointer-events: none; white-space: nowrap; box-sizing: border-box; }
 .mx-tip-ag { font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .mx-lvl { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #fff; }
@@ -1372,3 +1372,10 @@ body.filter-hidden .q-help { left: 12px; }
 .qa-term-hint { font-weight: 400; min-height: 1.2em; }
 
 .qa-index:has(.qa-naics-item) { display: block; } .qa-naics-item { display: block; border-radius: 4px; text-align: left; margin: 1px 0; width: calc(100% - 40px); }
+
+.hover-tip { position: fixed; z-index: 3000; pointer-events: none; max-width: 320px; padding: 6px 9px; background: #fff; color: #222; border: 1px solid #b9c0cf; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.18); font-size: 12px; line-height: 1.4; }
+.hover-tip[hidden] { display: none; }
+.hover-tip b { display: block; }
+.hover-tip span { display: block; }
+.hover-tip > b { font-size: 14px; }
+.hover-tip .biz-tip-src { margin-top: 3px; padding-top: 3px; border-top: 1px solid #e3e6ec; color: #4a4f5c; line-height: 1.35; }
