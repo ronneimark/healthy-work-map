@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261228p">
+<link rel="stylesheet" href="assets/style.css?v=20261228q">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -77,7 +77,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   <div class="qa-row">
     <label>Field <select id="qa-field"></select></label>
     <label>Match <select id="qa-match"><option value="part">Contains (also part of a word)</option><option value="word">Whole word or phrase</option><option value="begin">Begins with</option><option value="exact">Exact value (the whole field)</option></select></label>
-    <label class="qa-term-l">Term <input id="qa-term" type="text" autocomplete="off" placeholder="Enter a search term"></label>
+    <label class="qa-term-l">Term <input id="qa-term" type="text" autocomplete="off" list="qa-dl" placeholder="Enter a search term"><datalist id="qa-dl"></datalist><span class="qa-term-hint muted small" id="qa-term-hint"></span></label>
     <button type="button" id="qa-index" class="popup-linkbtn" title="List this field's values or words, with how many places have each">Show index</button>
   </div>
   <div class="qa-ops"><button type="button" class="mb-btn" data-qa-op="AND">ADD with AND</button> <button type="button" class="mb-btn" data-qa-op="OR">ADD with OR</button> <button type="button" class="mb-btn" data-qa-op="NOT">ADD with NOT</button> <span class="muted small">Enter adds with AND.</span></div>
@@ -190,7 +190,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20261228p"></script>
+<script src="assets/common.js?v=20261228q"></script>
 <script>
 (async function () {
   'use strict';
@@ -272,7 +272,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20261228p').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20261228q').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -3650,11 +3650,21 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     box.innerHTML = `<div class="qa-index-head">${GL.esc(Q_LABEL[f])}: ${words ? 'words' : 'values'}${t ? ` ${words ? 'beginning with' : 'containing'} “${GL.esc(t)}”` : ''}, with the number of places (${list.length === 200 ? 'the first 200' : list.length.toLocaleString()}). Click one to use it.</div>` +
       (list.length ? list.map(([k, n]) => `<button type="button" class="qa-index-item" data-qa-pick="${GL.esc(k)}" data-qa-words="${words ? 1 : 0}">${GL.esc(k)} <span class="muted">${n.toLocaleString()}</span></button>`).join('') : '<span class="muted">None.</span>');
   }
+  // the Term box offers the field's values when it has 100 or fewer (any other term can still be typed: a part of one, say)
+  function qaTermList() {
+    const f = $('qa-field').value, dl = $('qa-dl'), hint = $('qa-term-hint');
+    const vals = QA_ENUM.has(f) ? qaIndex(f) : [];
+    if (vals.length && vals.length <= 100) {
+      dl.innerHTML = vals.slice().sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(([k, n]) => `<option value="${GL.esc(k)}" label="${n.toLocaleString()} place${n === 1 ? '' : 's'}"></option>`).join('');
+      hint.textContent = `${vals.length} values to choose from, or type any term`;
+    } else { dl.innerHTML = ''; hint.textContent = vals.length ? `${vals.length.toLocaleString()} values: type a term, or use Show index` : ''; }
+  }
+  document.addEventListener('change', (e) => { if (e.target.id === 'qa-field') { qaTermList(); $('qa-indexlist').hidden = true; } });
   function qaOpen() {
     const p = $('q-adv'); if (!p.hidden) { p.hidden = true; return; }
     $('qa-field').innerHTML = Object.entries(Q_LABEL).map(([k, v]) => `<option value="${k}">${GL.esc(v)}</option>`).join('');
     $('qa-q').value = $('sidebar-search').value.trim(); $('qa-indexlist').hidden = true;
-    p.hidden = false; qaRefresh(); qaHistRender(); $('qa-term').focus();
+    p.hidden = false; qaTermList(); qaRefresh(); qaHistRender(); $('qa-term').focus();
   }
   function qaRun(q) {
     q = String(q || '').trim(); const r = qaCount(q);

@@ -1368,3 +1368,5 @@ body.filter-hidden .q-help { left: 12px; }
 .qa-index-item:hover { background: #eef2ff; }
 .qa-hist { width: 100%; border-collapse: collapse; font-size: 12.5px; } .qa-hist th, .qa-hist td { text-align: left; padding: 4px 6px; border-top: 1px solid #eee; vertical-align: top; }
 .qa-hist td code { font-size: 12px; word-break: break-word; } .qa-hist-act { white-space: nowrap; }
+
+.qa-term-hint { font-weight: 400; min-height: 1.2em; }
