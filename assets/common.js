@@ -1000,12 +1000,12 @@
     const page = /list\.html/.test(location.pathname) ? 'list' : 'map';
     const isAdmin = me.user.role === 'Administrator';
     const upd = document.createElement('a');
-    upd.href = 'admin/update.php'; upd.className = 'banner-update'; upd.title = 'Download the latest City license data and publish it';
+    upd.href = isAdmin ? 'admin/sources.php' : 'admin/update.php'; upd.className = 'banner-update'; upd.title = isAdmin ? 'Data Updates: every data source, its last update and a new one' : 'Download the latest City license data and publish it';
     upd.setAttribute('aria-label', 'Update data');
     upd.innerHTML = '&#10227;<span class="ba-label"> Update data</span>';
     const wrap = document.createElement('div'); wrap.className = 'banner-admin';
     const items = [
-      ['admin/update.php', '&#10227;', 'Update data', 'Download new City data, review changes, publish'],
+      isAdmin ? ['admin/sources.php', '&#10227;', 'Update data', 'Every data source: download, review and publish updates (City licenses included)'] : ['admin/update.php', '&#10227;', 'Update data', 'Download new City data, review changes, publish'],
       ['admin/contacts.php', '&#9742;', 'Contacts', 'Phone, email and web links that need checking'],
       [(page === 'map' ? '' : 'map.html') + '#activity-review', '&#9203;', 'Activity review', 'Places with no current license and no records in 24 months: still active?'],
       ...(isAdmin ? [['admin/mergent.php', '&#9745;', 'Mergent review', 'Add or skip establishments that Mergent lists but the map doesn\'t'],

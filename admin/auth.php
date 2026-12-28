@@ -210,8 +210,10 @@ function require_login($role = null, $licensed = false) {
     elseif ($u && empty($u['disabled']) && !empty($u['hash']) && password_verify($_POST['password'] ?? '', $u['hash'])) {
       update_users(function (&$d) use ($key) { unset($d['fails'][$key]); });
       sign_in_as($email);
-      $next = $_GET['next'] ?? 'update.php';
-      header('Location: ' . ($back ?? (preg_match('/^(update|users|account|contacts|mergent|merge|verify)\.php$/', $next) ? $next : 'update.php'))); exit;
+      $home = role_of($u['role'] ?? '') === 'admin' ? 'sources.php' : 'update.php';   // (Administrators start on Data Updates' list of every source)
+      $next = $_GET['next'] ?? $home;
+      if ($next === 'update.php' && !isset($_GET['next'])) $next = $home;
+      header('Location: ' . ($back ?? (preg_match('/^(update|sources|users|account|contacts|mergent|merge|verify)\.php$/', $next) && ($next !== 'sources.php' || $home === 'sources.php') ? $next : $home))); exit;
     } else {
       sleep(1);
       update_users(function (&$d) use ($key) {
