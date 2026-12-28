@@ -172,3 +172,50 @@ function portal_build_dceoca(&$log) {
     count($sites) . ' joined to a place on the map: ' . $how['name'] . ' by name at the address, ' . $how['one'] . ' to the one place at the address',
     "Not joined: $none at an address with no place on the map (most are downtown, outside the map area), $many at an address with several places and none of a like name"]];
 }
+
+/* ---------------- EDGE tax credit agreements (source "edge") ----------------
+ * DCEO's list of EDGE tax credit agreements signed since January 2015 (the table on its EDGE Agreements page, which it
+ * loads from a JSON file): the company, the date executed, the project location (towns only), the new and retained jobs
+ * the company must reach, the estimated value of the credit, whether the site is in an underserved area, and the agreement
+ * itself (a PDF). Kept: agreements whose location names Chicago. The list gives no street address, so an agreement is
+ * joined to a place by the company's Corporate Accountability report (which gives the site's address) when there is one,
+ * and otherwise only by a name that fits a single place on the map.
+ *   data/edge.json: {source, updated, sites: [{key ED-n, k, match, how, name, ag: [[date, location, new jobs, retained
+ *     jobs, credit, underserved, agreement URL]]}]}
+ */
+define('DCEO_BASE', getenv('GL_DCEO_BASE') ?: 'https://dceo.illinois.gov');
+const DCEO_EDGE_JSON = '/content/soi/dceo/en/expandrelocate/incentives/edgeagreements/jcr:content/responsivegrid/container/container_293684588/container/data_table_assets.datatableassets.json';
+function portal_build_edge(&$log) {
+  $raw = portal_st_get(DCEO_BASE . DCEO_EDGE_JSON, null, 'DCEO\'s EDGE agreements list');
+  $j = json_decode($raw, true);
+  if (!is_array($j['data'] ?? null) || count($j['data']) < 50) throw new RuntimeException('DCEO\'s EDGE agreements list did not come as expected (the page may have moved its table; check the address on this card\'s data sources).');
+  $chi = []; $n = 0;
+  foreach ($j['data'] as $r) {
+    $n++;
+    $name = portal_ws(is_array($r[0] ?? null) ? ($r[0][0] ?? '') : ($r[0] ?? '')); $pdf = is_array($r[0] ?? null) ? (string) ($r[0][1] ?? '') : '';
+    $loc = portal_ws($r[2] ?? '');
+    if ($name === '' || !preg_match('/\bChicago\b/i', $loc) || preg_match('/\b(West|North|East|South)\s+Chicago\b|\bChicago\s+(Heights|Ridge)\b/i', $loc)) continue;
+    $chi[strtoupper($name)]['name'] = $name;
+    $chi[strtoupper($name)]['ag'][] = [portal_iso_any($r[1] ?? ''), $loc, (int) preg_replace('/\D/', '', (string) ($r[3] ?? '')), (int) preg_replace('/\D/', '', (string) ($r[4] ?? '')), portal_amt($r[5] ?? ''), portal_ws($r[6] ?? ''), $pdf !== '' ? DCEO_BASE . $pdf : ''];
+  }
+  $log[] = "$n EDGE agreements on DCEO's list, " . array_sum(array_map(fn($g) => count($g['ag']), $chi)) . ' with locations naming Chicago, for ' . count($chi) . ' companies.';
+  // addresses from the companies' Corporate Accountability reports (the staged update if there is one, else the map's)
+  $ca = json_decode((string) @file_get_contents(portal_dir('dceoca') . 'files/dceoca.json'), true) ?: read_json('dceoca.json', []);
+  $caBy = []; foreach ($ca['sites'] ?? [] as $s) $caBy[] = $s;
+  [$P, $W] = portal_st_places();
+  [$keyOf, $max] = portal_keys_from('edge.json', 'ED', 'k');
+  $sites = []; $how = ['report' => 0, 'exact' => 0, 'close' => 0, 'start' => 0]; $why = ['none' => 0, 'several' => 0, 'person' => 0];
+  foreach ($chi as $k => $g) {
+    $ids = null; $hw = '';
+    foreach ($caBy as $s) if (portal_st_same($s['name'], $g['name'], false) > 0) { $ids = $s['match']; $hw = 'report'; break; }
+    if (!$ids) { [$ids, $hw] = portal_st_match($g['name'], false, $P, $W); if (!$ids) { $why[$hw]++; continue; } }
+    $how[$hw]++;
+    usort($g['ag'], fn($a, $b) => strcmp($b[0], $a[0]));
+    $key = $keyOf[$k] ?? ($keyOf[$k] = 'ED-' . (++$max));
+    $sites[] = ['key' => $key, 'k' => $k, 'match' => array_values($ids), 'how' => $hw, 'name' => $g['name'], 'ag' => $g['ag']];
+  }
+  portal_stage_file('edge', 'edge.json', ['source' => 'Illinois Department of Commerce and Economic Opportunity: EDGE tax credit agreements', 'updated' => date('n/j/Y'), 'sites' => $sites]);
+  return ['lines' => [count($chi) . ' companies with EDGE tax credit agreements for Chicago locations (of ' . $n . ' agreements statewide since 2015)',
+    count($sites) . ' joined to a place on the map: ' . $how['report'] . ' by the address in their Corporate Accountability report, ' . ($how['exact'] + $how['close']) . ' by a name that fits one place',
+    'Not joined: ' . $why['none'] . ' with no place of that name on the map (most are downtown, outside the map area), ' . $why['several'] . ' whose name fits two or more places' . (empty($ca['sites']) ? ' (download the State incentive progress reports first, so their addresses can be used)' : '')]];
+}
