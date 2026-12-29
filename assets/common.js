@@ -3056,7 +3056,12 @@
   function wcCovHtml(r) {
     const legal = r['LEGAL NAME'] && normName(r['LEGAL NAME']) !== normName(nameOf(r)) ? titleCaseName(r['LEGAL NAME']) : '';
     return `<details class="popup-section popup-wccov"><summary class="popup-section-title">Workers' compensation insurance coverage</summary><div class="popup-section-body">` +
-      `<p class="small">Check whether this employer has workers' compensation insurance on the <a href="${WC_COVERAGE}" target="_blank" rel="noopener">Workers Compensation Coverage Verification</a> search ↗. First, agree to the search terms. Then search by the state and Employer Name (Illinois, <b>${esc(nameOf(r))}</b> ${copyBtn(nameOf(r))}${legal ? `, or its legal name, <b>${esc(legal)}</b> ${copyBtn(legal)}` : ''}). Illinois law requires most employers to carry this insurance for their workers.</p></div></details>`;
+      `<p class="small">Check whether this employer has workers' compensation insurance:</p><ol class="small wc-steps">` +
+      `<li>Copy the employer's name: <b>${esc(nameOf(r))}</b> ${copyBtn(nameOf(r))}${legal ? ` or its legal name, <b>${esc(legal)}</b> ${copyBtn(legal)}` : ''}</li>` +
+      `<li>Open the <a href="${WC_COVERAGE}" target="_blank" rel="noopener">Workers Compensation Coverage Verification</a> search ↗.</li>` +
+      `<li>Agree to the search terms.</li>` +
+      `<li>Choose Illinois as the state, paste the name into <b>Employer Name</b>, and search.</li></ol>` +
+      `<p class="small muted">Illinois law requires most employers to carry this insurance for their workers.</p></div></details>`;
   }
   function wcLookHtml(r) {
     const f = r._wcf || [];
@@ -3070,7 +3075,12 @@
       `<button type="submit" class="ctc-3d-btn">Add to this place</button> <span class="wcf-msg" role="status" aria-live="polite"></span></form></details>` : '';
     return `<details class="popup-section popup-wcf"${f.length ? ' open' : ''}><summary class="popup-section-title">Workers' compensation cases on the Commission's docket${f.length ? ` (${f.length})` : ''}</summary><div class="popup-section-body">` +
       `<div class="wcf-list">${f.map(wcfRow).join('')}</div>` +
-      `<p class="small">Look up this employer's open and closed cases yourself on the Illinois Workers' Compensation Commission's <a href="${WC_DOCKET}" target="_blank" rel="noopener">Case Docket ↗</a>. First, prove you're not a bot: type the code shown in the picture (there is an audio option too). Then enter the employer's name, <b>${esc(nameOf(r))}</b> ${copyBtn(nameOf(r))}${legal ? ` or <b>${esc(legal)}</b> ${copyBtn(legal)}` : ''}, in the <b>Respondent</b> field and search. Try the other name, or a shorter form of it, if nothing comes up.${EDITOR ? '' : ' The map team adds cases it has checked are this place\'s.'}</p>` + form + '</div></details>';
+      `<p class="small">Look up this employer's open and closed cases yourself on the Illinois Workers' Compensation Commission's Case Docket:</p><ol class="small wc-steps">` +
+      `<li>Copy the employer's name: <b>${esc(nameOf(r))}</b> ${copyBtn(nameOf(r))}${legal ? ` or its legal name, <b>${esc(legal)}</b> ${copyBtn(legal)}` : ''}</li>` +
+      `<li>Open the <a href="${WC_DOCKET}" target="_blank" rel="noopener">Case Docket</a> ↗.</li>` +
+      `<li>Prove you're not a bot: type the code shown in the picture (there is an audio option too).</li>` +
+      `<li>Paste the name into the <b>Respondent</b> field and search. If nothing comes up, try the other name or a shorter form of it.</li></ol>` +
+      `${EDITOR ? '' : '<p class="small muted">The map team adds cases it has checked are this place\'s.</p>'}` + form + '</div></details>';
   }
   document.addEventListener('submit', async (e) => {
     const fm = e.target.closest('[data-wcf-form]'); if (!fm || !EDITOR) return;
