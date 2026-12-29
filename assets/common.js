@@ -3043,7 +3043,7 @@
   function wcCovHtml(r) {
     const legal = r['LEGAL NAME'] && normName(r['LEGAL NAME']) !== normName(nameOf(r)) ? titleCaseName(r['LEGAL NAME']) : '';
     return `<details class="popup-section popup-wccov"><summary class="popup-section-title">Workers' compensation insurance coverage</summary><div class="popup-section-body">` +
-      `<p class="small">Check whether this employer has workers' compensation insurance on the <a href="${WC_COVERAGE}" target="_blank" rel="noopener">Workers Compensation Coverage Verification</a> search ↗, using its name, <b>${esc(nameOf(r))}</b>${legal ? `, or its legal name, <b>${esc(legal)}</b>` : ''}. Illinois law requires most employers to carry this insurance for their workers.</p></div></details>`;
+      `<p class="small">Check whether this employer has workers' compensation insurance on the <a href="${WC_COVERAGE}" target="_blank" rel="noopener">Workers Compensation Coverage Verification</a> search ↗. First, prove you're not a bot when the site asks. Then search by the employer's name, <b>${esc(nameOf(r))}</b>${legal ? `, or its legal name, <b>${esc(legal)}</b>` : ''}. Illinois law requires most employers to carry this insurance for their workers.</p></div></details>`;
   }
   function wcLookHtml(r) {
     const f = r._wcf || [];
