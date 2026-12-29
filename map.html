@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261229j">
+<link rel="stylesheet" href="assets/style.css?v=20261229k">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -191,7 +191,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20261229j"></script>
+<script src="assets/common.js?v=20261229k"></script>
 <script>
 (async function () {
   'use strict';
@@ -209,6 +209,19 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
   // ===================== map + tiles =====================
   const map = L.map('map', { scrollWheelZoom: true, zoomSnap: 0 }).setView([41.851, -87.715], 14);
+  // the search bar above the map is as tall as its contents (it wraps when its buttons don't fit): the map starts below it
+  (function fitMapbar() {
+    const bar = document.getElementById('mapbar'), root = document.documentElement;
+    if (!bar || !window.ResizeObserver) return;
+    let last = -1;
+    const fit = () => {
+      const h = GL.isMobileView() || getComputedStyle(bar).display === 'none' ? -1 : Math.ceil(bar.getBoundingClientRect().height);
+      if (h === last) return; last = h;
+      if (h < 0) root.style.removeProperty('--mapbar-h'); else root.style.setProperty('--mapbar-h', h + 'px');
+      map.invalidateSize({ pan: false });
+    };
+    new ResizeObserver(fit).observe(bar); window.addEventListener('resize', fit); fit();
+  })();
   L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=cb1_28uq_1_7890d67ca22455f8e69f3d27', {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
     subdomains: 'abcd', maxZoom: 19,
@@ -273,7 +286,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20261229j').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20261229k').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
