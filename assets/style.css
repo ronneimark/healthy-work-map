@@ -1379,3 +1379,8 @@ body.filter-hidden .q-help { left: 12px; }
 .hover-tip span { display: block; }
 .hover-tip > b { font-size: 14px; }
 .hover-tip .biz-tip-src { margin-top: 3px; padding-top: 3px; border-top: 1px solid #e3e6ec; color: #4a4f5c; line-height: 1.35; }
+
+#sidebar .sb-az { margin: 6px 0 0; padding: 0 12px; gap: 2px; }
+#sidebar .sb-az button { width: 21px; height: 22px; font-size: 11px; font-weight: 600; color: var(--navy); }
+#sidebar .sb-az button:disabled { color: #c4c4c4; font-weight: 400; }
+#sidebar .sb-az button:not(:disabled):hover { background: var(--navy); color: #fff; }
