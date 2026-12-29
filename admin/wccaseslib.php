@@ -1,6 +1,6 @@
 <?php
 /* Workplace Record - workers' compensation cases the team found on the Illinois Workers' Compensation Commission's Case
- * Docket (webapps.illinois.gov/IWCC/CaseDocket), looked up by hand from a place's popup and entered there by a signed-in
+ * Docket (iwcc.dynamics365portals.us/newcasedocketsearch/), looked up by hand from a place's popup and entered there by a signed-in
  * Administrator or Team member, who checks that the case is this place's (the employer, the worksite). The docket can't be
  * searched by a program (its terms forbid scripted queries, and it asks for a CAPTCHA), so nothing here reads it.
  *   admin/private/wc_cases.json: {cases: [{uid, place, placeName, case, employer, accident, filed, status, body, county,

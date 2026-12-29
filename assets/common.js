@@ -3023,7 +3023,7 @@
   /* ---- Workers' compensation cases found on the Commission's Case Docket (admin/api.php?action=wc_cases): looked up by
      hand from the popup (the docket asks for a CAPTCHA and forbids scripted queries) and entered by the team. A case:
      {uid, place, case, employer, accident, filed, status, body, county, hearing, note, at}. */
-  const WC_DOCKET = 'https://webapps.illinois.gov/IWCC/CaseDocket/Home';
+  const WC_DOCKET = 'https://iwcc.dynamics365portals.us/newcasedocketsearch/';
   const wcfIds = (r) => new Set([overrideKey(r), idOf(r), ...splitList(r.all_site_ids)]);
   let WCF_ROWS = [];
   function applyWcFound(rows) {
@@ -3050,7 +3050,7 @@
       `<button type="submit" class="ctc-3d-btn">Add to this place</button> <span class="wcf-msg" role="status" aria-live="polite"></span></form></details>` : '';
     return `<details class="popup-section popup-wcf"${f.length ? ' open' : ''}><summary class="popup-section-title">Workers' compensation cases on the Commission's docket${f.length ? ` (${f.length})` : ''}</summary><div class="popup-section-body">` +
       `<div class="wcf-list">${f.map(wcfRow).join('')}</div>` +
-      `<p class="small">Look up this employer's open and closed cases yourself on the Illinois Workers' Compensation Commission's <a href="${WC_DOCKET}" target="_blank" rel="noopener">Case Docket ↗</a>: accept its notice (it asks for the code in a picture), then search by the employer's name, <b>${esc(nameOf(r))}</b>${legal ? ` or ${esc(legal)}` : ''}. The docket shows each case's status, accident date, body part, county and hearing location.${EDITOR ? '' : ' The map team adds cases it has checked are this place\'s.'}</p>` + form + '</div></details>';
+      `<p class="small">Look up this employer's open and closed cases yourself on the Illinois Workers' Compensation Commission's <a href="${WC_DOCKET}" target="_blank" rel="noopener">Case Docket ↗</a>: enter the employer's name, <b>${esc(nameOf(r))}</b>${legal ? ` or ${esc(legal)}` : ''}, in the <b>Respondent</b> field, type the code shown in the picture, and search. Try the other name, or a shorter form of it, if nothing comes up.${EDITOR ? '' : ' The map team adds cases it has checked are this place\'s.'}</p>` + form + '</div></details>';
   }
   document.addEventListener('submit', async (e) => {
     const fm = e.target.closest('[data-wcf-form]'); if (!fm || !EDITOR) return;
