@@ -3041,8 +3041,9 @@
   // Workers' compensation insurance: a link to the coverage verification search (looked up by hand; nothing is fetched or stored)
   const WC_COVERAGE = 'https://www.ewccv.com/cvs/';
   function wcCovHtml(r) {
+    const legal = r['LEGAL NAME'] && normName(r['LEGAL NAME']) !== normName(nameOf(r)) ? titleCaseName(r['LEGAL NAME']) : '';
     return `<details class="popup-section popup-wccov"><summary class="popup-section-title">Workers' compensation insurance coverage</summary><div class="popup-section-body">` +
-      `<p class="small">Check whether this employer has workers' compensation insurance on the <a href="${WC_COVERAGE}" target="_blank" rel="noopener">Workers Compensation Coverage Verification</a> search ↗. First, agree to the search terms. Then search by the state and Employer Name. Illinois law requires most employers to carry this insurance for their workers.</p></div></details>`;
+      `<p class="small">Check whether this employer has workers' compensation insurance on the <a href="${WC_COVERAGE}" target="_blank" rel="noopener">Workers Compensation Coverage Verification</a> search ↗. First, agree to the search terms. Then search by the state and Employer Name (Illinois, <b>${esc(nameOf(r))}</b>${legal ? `, or its legal name, <b>${esc(legal)}</b>` : ''}). Illinois law requires most employers to carry this insurance for their workers.</p></div></details>`;
   }
   function wcLookHtml(r) {
     const f = r._wcf || [];
