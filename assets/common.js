@@ -3060,7 +3060,8 @@
       `<li>Copy the employer's name: <b>${esc(nameOf(r))}</b> ${copyBtn(nameOf(r))}${legal ? ` or its legal name, <b>${esc(legal)}</b> ${copyBtn(legal)}` : ''}</li>` +
       `<li>Open the <a href="${WC_COVERAGE}" target="_blank" rel="noopener">Workers Compensation Coverage Verification</a> search ↗.</li>` +
       `<li>Agree to the search terms.</li>` +
-      `<li>Choose Illinois as the state, paste the name into <b>Employer Name</b>, and search.</li></ol>` +
+      `<li>Choose Illinois as the state, paste the name into <b>Employer Name</b>, and search.</li>` +
+      `<li>Check that this workplace's address, <b>${esc(addrOf(r))}, ${esc(titleCaseName(r.CITY) || 'Chicago')}, ${esc(clean(r.STATE) || 'IL')} ${esc(clean(r['ZIP CODE']))}</b>, is one of the covered sites listed. Click that address, and the site shows the name of the workers' compensation insurance company and the policy number.</li></ol>` +
       `<p class="small muted">Illinois law requires most employers to carry this insurance for their workers.</p></div></details>`;
   }
   function wcLookHtml(r) {
