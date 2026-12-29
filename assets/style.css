@@ -1384,3 +1384,7 @@ body.filter-hidden .q-help { left: 12px; }
 #sidebar .sb-az button { width: 21px; height: 22px; font-size: 11px; font-weight: 600; color: var(--navy); }
 #sidebar .sb-az button:disabled { color: #c4c4c4; font-weight: 400; }
 #sidebar .sb-az button:not(:disabled):hover { background: var(--navy); color: #fff; }
+
+.copy-name { font: inherit; font-size: 11px; font-weight: 600; line-height: 1; padding: 3px 7px; margin: 0 1px; border: 1px solid #b9c0cf; border-radius: 4px; background: #fff; color: var(--navy); cursor: pointer; vertical-align: 1px; }
+.copy-name:hover { background: var(--navy); color: #fff; border-color: var(--navy); }
+.copy-name.copied { background: #e6f4ea; color: #1e6b34; border-color: #8cc59a; }
