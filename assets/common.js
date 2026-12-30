@@ -691,7 +691,7 @@
   const CONF_LABEL = { verified: 'Verified', high: 'High', medium: 'Medium', low: 'Low' };
   // How a team member confirmed an item from a public source (keep in step with CONTACT_HOW in admin/lib.php)
   const CONTACT_HOW = { google_search: 'Google search', google_maps: 'Google Maps / Business Profile', website: "The business's website",
-    social: "The business's social media", directory: 'Online directory (Yelp, BBB, chamber)', gov_records: 'Government record',
+    social: "The business's social media", directory: 'Online directory (Yelp, BBB, chamber)', il_sos: 'Secretary of State Business Entity Search', gov_records: 'Government record',
     phone: 'Phone call', text: 'Text message', email: 'E-mail', walk_in: 'Walk-in visit', sign: 'Sign or storefront', other: 'Other public source' };
   const hostOf = (u) => String(u).replace(/^https?:\/\/(www\.)?/i, '').split(/[/?#]/)[0];
   // The source line under each contact item, so every published item says where it came from

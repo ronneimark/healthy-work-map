@@ -670,7 +670,7 @@ const CONTACT_CONFIDENCE = ['verified' => 'Verified', 'high' => 'High', 'medium'
 /* How a team member confirmed a contact item from a public source. A confirmed item is public, and the popup cites it.
    (Keep in step with CONTACT_HOW in assets/common.js.) */
 const CONTACT_HOW = ['google_search' => 'Google search', 'google_maps' => 'Google Maps / Business Profile', 'website' => "The business's website",
-  'social' => "The business's social media", 'directory' => 'Online directory (Yelp, BBB, chamber)', 'gov_records' => 'Government record',
+  'social' => "The business's social media", 'directory' => 'Online directory (Yelp, BBB, chamber)', 'il_sos' => 'Secretary of State Business Entity Search', 'gov_records' => 'Government record',
   'phone' => 'Phone call', 'text' => 'Text message', 'email' => 'E-mail', 'walk_in' => 'Walk-in visit', 'sign' => 'Sign or storefront',
   'other' => 'Other public source'];
 /* An item that came only from Data Axle or Mergent and hasn't been confirmed from a public source: team only */

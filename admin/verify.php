@@ -234,7 +234,7 @@ body>header,body>footer,header+nav{display:none}main{max-width:none;padding:10px
     return '<div class="vf-links">' + [
       ['https://www.google.com/search?q=' + q, 'Google'], ['https://www.google.com/maps/search/?api=1&query=' + q, 'Google Maps'],
       ['https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + a, 'Street View (address)'], ['https://www.yelp.com/search?find_desc=' + n + '&find_loc=' + a, 'Yelp'],
-      ['https://www.bbb.org/search?find_text=' + n + '&find_loc=Chicago%2C%20IL', 'BBB'], ['https://apps.ilsos.gov/businessentitysearch/', 'Illinois Secretary of State'],
+      ['https://www.bbb.org/search?find_text=' + n + '&find_loc=Chicago%2C%20IL', 'BBB'], ['https://apps.ilsos.gov/businessentitysearch/', 'Secretary of State Business Entity Search'],
       ['https://apps.irs.gov/app/eos/', 'IRS tax-exempt search'], ['https://data.cityofchicago.org/d/r5kz-chrr', 'City business licenses'],
       ['https://www.osha.gov/ords/imis/establishment.html', 'OSHA establishment search'],
     ].map(function (l) { return '<a href="' + l[0] + '" target="_blank" rel="noopener noreferrer">' + l[1] + '</a>'; }).join('') + '</div>';
