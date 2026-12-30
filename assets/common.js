@@ -634,7 +634,7 @@
     // the sections in four groups, picked with the buttons at the top of the popup: the City license (or listing) data, and
     //  the three groups of other public records (the same groups as the filter's)
     const groups = [
-      ['lic', axleOnly ? 'Business details' : 'City license', '', (ow ? `<details class="popup-section popup-owners"${open ? ' open' : ''}><summary class="popup-section-title">Owners and officers</summary><div class="popup-section-body">${ow}</div></details>` : '') + sec(LICENSED ? 'Verified for the public' : 'Verified by the project team', ver) + sec(axleOnly ? 'Location details' : 'Business details (Chicago license data)', loc) + sec('Industry classification', ind) +
+      ['lic', axleOnly ? 'Business details' : 'City license', '', sosHtml(r) + (ow ? `<details class="popup-section popup-owners"${open ? ' open' : ''}><summary class="popup-section-title">Owners and officers</summary><div class="popup-section-body">${ow}</div></details>` : '') + sec(LICENSED ? 'Verified for the public' : 'Verified by the project team', ver) + sec(axleOnly ? 'Location details' : 'Business details (Chicago license data)', loc) + sec('Industry classification', ind) +
       (axleOnly ? '' : sec(`Licenses at this location (${n})`, lic) + sec('Primary license', prim)) + sec('Other fields', other)],
       ['state', 'State licenses', 'State professional licenses (Illinois IDFPR)', pl],
       ['labor', 'Labor & employment', 'Labor and Employment Relations', (nl ? `<details class="popup-section popup-nlrb"><summary class="popup-section-title">NLRB petitions since 2007 (${r._nlrb.petitions.length})</summary><div class="popup-section-body">${nl}</div></details>` : '') + (wh ? `<details class="popup-section popup-whd"><summary class="popup-section-title">Wage and Hour cases (${r._whd.cases.length})</summary><div class="popup-section-body">${wh}</div></details>` : '') + (wn ? `<details class="popup-section popup-warn"><summary class="popup-section-title">Layoff and closing notices (State) (${r._warn.n})</summary><div class="popup-section-body">${wn}</div></details>` : '') + (vz ? `<details class="popup-section popup-visa"><summary class="popup-section-title">Foreign worker visas and prevailing wages (DOL) (${r._visa.n.toLocaleString()})</summary><div class="popup-section-body">${vz}</div></details>` : '') + (hr ? `<details class="popup-section popup-ihrc"${r._ihrc.found ? ' open' : ''}><summary class="popup-section-title">Human Rights Commission decisions (State) (${r._ihrc.n})</summary><div class="popup-section-body">${hr}</div></details>` : '') + (il ? `<details class="popup-section popup-idol"${r._debar || r._pea ? ' open' : ''}><summary class="popup-section-title">Illinois Department of Labor (${idolCount(r)})</summary><div class="popup-section-body">${il}</div></details>` : '') + (lr ? `<details class="popup-section popup-lm20"><summary class="popup-section-title">Union-avoidance consultant reports (OLMS) (${r._lm20.n})</summary><div class="popup-section-body">${lr}</div></details>` : '')],
@@ -3051,6 +3051,20 @@
     b.textContent = ok ? 'Copied' : 'Copy failed'; b.classList.toggle('copied', ok);
     setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('copied'); }, 1600);
   });
+  // Illinois Secretary of State business entity search: a button posts the business-name search with the name filled in
+  //  (the visitor's own click; nothing is fetched or stored here)
+  const SOS_SEARCH = 'https://apps.ilsos.gov/businessentitysearch/businessentitysearch';
+  const sosForm = (name, label) => `<form class="sos-form" method="post" action="${SOS_SEARCH}" target="_blank" rel="noopener">` +
+    `<input type="hidden" name="command" value="entitySearch"><input type="hidden" name="method" value="search">` +
+    `<input type="hidden" name="searchMethod" value="s"><input type="hidden" name="searchValue" value="${esc(name)}">` +
+    `<button type="submit" class="mb-btn sos-btn">${label} ↗</button></form>`;
+  function sosHtml(r) {
+    const legal = r['LEGAL NAME'] && normName(r['LEGAL NAME']) !== normName(nameOf(r)) ? titleCaseName(r['LEGAL NAME']) : '';
+    return `<details class="popup-section popup-sos"><summary class="popup-section-title">Illinois Secretary of State business record (State)</summary><div class="popup-section-body">` +
+      `<p class="small">Look up this business's registration with the Illinois Secretary of State: whether it is a registered corporation or LLC, its status (active, dissolved, revoked), its file number, its registered agent and its officers or managers. Sole proprietors and most partnerships are not listed there.</p>` +
+      `<div class="sos-btns">${sosForm(nameOf(r), `Search for ${esc(nameOf(r))}`)}${legal ? sosForm(legal, `Search for ${esc(legal)}`) : ''}</div>` +
+      `<p class="small muted">The button opens the Secretary of State's Business Entity Search with a Business Name search for the name already filled in. If its page opens empty, choose <b>Business Name</b>, paste the name ${copyBtn(nameOf(r))}${legal ? ` or ${copyBtn(legal).replace('>Copy<', '>Copy legal name<')}` : ''} into the search box, and search. If nothing comes up, try a shorter form of the name.</p></div></details>`;
+  }
   // Workers' compensation insurance: a link to the coverage verification search (looked up by hand; nothing is fetched or stored)
   const WC_COVERAGE = 'https://www.ewccv.com/cvs/';
   function wcCovHtml(r) {

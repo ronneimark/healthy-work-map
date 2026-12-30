@@ -1407,3 +1407,7 @@ body.filter-hidden .q-help { left: 12px; }
   #map-banner nav a, #map-banner .banner-signout button, .banner-admin-btn { padding: 7px 9px; }
   #map-banner h1 { line-height: 1.2; }
 }
+
+.sos-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.sos-form { margin: 0; }
+.sos-btn { white-space: normal; text-align: left; }
