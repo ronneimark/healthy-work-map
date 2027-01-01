@@ -1400,7 +1400,7 @@ body.filter-hidden .q-help { left: 12px; }
 @media (min-width: 769px) and (pointer: fine), (min-width: 1367px) {
   .mapbar { height: auto; min-height: 52px; flex-wrap: wrap; align-content: center; row-gap: 6px; padding: 8px 12px; }
   .mapbar #sidebar-search, body.has-chips .mapbar #sidebar-search { flex: 1 1 300px; min-width: 260px; max-width: 560px; }
-  .mb-btns { flex-wrap: wrap; row-gap: 6px; }
+  .mb-btns { flex-wrap: wrap; row-gap: 6px; flex: 0 1 auto; min-width: 0; max-width: 100%; }
 }
 @media (max-width: 768px), (pointer: coarse) and (max-width: 1366px) {
   :root { --banner-h: 54px; }
