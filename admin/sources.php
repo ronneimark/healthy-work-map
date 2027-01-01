@@ -338,7 +338,7 @@ if ($rest) $SRC_GROUPS['Other sources'] = $rest;
       <span class="muted small">The server accepts files up to <?= h(ini_get('upload_max_filesize')) ?>.</span>
     </form>
     <?php if (!empty($S['pdfHead'])): ?><script src="../assets/pdf_to_csv.js?v=20261227n"></script><?php endif; ?>
-    <?php if (!empty($S['wwwPdf'])): ?><script src="../assets/www_pdf.js?v=20270101g"></script><?php endif; ?>
+    <?php if (!empty($S['wwwPdf'])): ?><script src="../assets/www_pdf.js?v=20270101k"></script><?php endif; ?>
     <?php if (!empty($S['years']) && !empty($yrs)): ?>
       <form method="post" class="row inline yrs-rm" data-confirm="Take this year off the map? The file before is kept in data/backup/portal/."><?= csrf_field() ?><input type="hidden" name="source" value="<?= h($k) ?>"><input type="hidden" name="action" value="remove_year">
         <label class="muted small">Take a year off the map: <select name="year"><?php foreach (array_reverse($yrs) as $y) echo '<option>' . $y . '</option>'; ?></select></label> <button class="btn">Take off</button></form>

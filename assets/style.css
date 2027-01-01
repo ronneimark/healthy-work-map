@@ -1420,3 +1420,4 @@ body.filter-hidden .q-help { left: 12px; }
 .www-t .www-sel { background: #eaf3fa; } .www-t .www-all td { font-weight: 700; }
 .www-trend { margin: 6px 0; } .www-spark { display: block; max-width: 360px; }
 #www-year-wrap[hidden] { display: none !important; }
+.www-t .www-sub td:first-child { padding-left: 18px; color: #555; } .www-t .www-sub td { font-size: 12px; }
