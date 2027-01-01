@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101aa">
+<link rel="stylesheet" href="assets/style.css?v=20270101ab">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101aa"></script>
+<script src="assets/common.js?v=20270101ab"></script>
 <script>
 (async function () {
   'use strict';
@@ -288,7 +288,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101aa').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270101ab').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1748,6 +1748,8 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   });
   // the jobs ZIP code key a licensee ZIP code belongs to (a ZIP code IDES reports with another shares their key)
   const jobsKeyOf = (zip) => Object.keys(wwwZip || {}).find((k) => k.split(',').includes(zip));
+  // every ZIP code circle (jobs and licensees) is one size, in screen pixels, so it shows the same at any zoom and its label fits inside
+  const ZIP_R = 28;
   var idfprOn = false; let idfprLayer = null, idfprData = null;   // (var: the Overlay tab can be drawn before this line runs)
   async function showIdfpr(on) {
     idfprOn = on;
@@ -1764,7 +1766,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       const tot = (z) => Object.values(z.t || {}).reduce((a, x) => a + x[0], 0), max = Math.max(1, ...Object.values(idfprData.zips).map(tot));
       Object.entries(idfprData.zips).forEach(([zip, z]) => {
         if (!z.center) return; const n = tot(z);
-        const m = L.circleMarker(z.center, { pane: 'idfprPane', className: 'zip-ring', radius: 10 + 22 * Math.sqrt(n / max), color: '#5b3a8c', weight: 3, fillColor: '#8a63c4', fillOpacity: 0.3 });
+        const m = L.circleMarker(z.center, { pane: 'idfprPane', className: 'zip-ring', radius: ZIP_R, color: '#5b3a8c', weight: 3, fillColor: '#8a63c4', fillOpacity: 0.3 });
         m._zip = zip; m.on('add', () => syncZipBoth());
         m.bindTooltip(`Licensees · ${zip}: ${n.toLocaleString()} active individual licenses`, { direction: 'top', offset: [0, -m.getRadius()] });
         m.on('tooltipopen', (ev) => circleTip(m, ev.tooltip));
@@ -1833,7 +1835,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     const max = Math.max(1, ...Object.keys(wwwZip).flatMap((k) => Y.map((y) => wwwJobs(k, y) || 0)));   // (one scale for every year)
     Object.entries(wwwZip).forEach(([key, z]) => {
       const n = wwwJobs(key, wwwYear); if (n == null) return;
-      const m = L.circleMarker(z.at, { pane: 'wwwPane', className: 'zip-ring', radius: 8 + 26 * Math.sqrt(n / max), color: '#1f5f8b', weight: 3, fillColor: '#4a90c2', fillOpacity: 0.25 });
+      const m = L.circleMarker(z.at, { pane: 'wwwPane', className: 'zip-ring', radius: ZIP_R, color: '#1f5f8b', weight: 3, fillColor: '#4a90c2', fillOpacity: 0.25 });
       m.bindTooltip(`Jobs · ${key.replace(',', ' and ')}: ${n.toLocaleString()} private-sector jobs in March ${GL.esc(wwwYear)} (IDES)`, { direction: 'top', offset: [0, -m.getRadius()] });
       m.on('tooltipopen', (ev) => circleTip(m, ev.tooltip));   // (on the side of the circle with room for all of it)
       m.bindPopup(() => (zipBoth() ? zipCombo(key, z.rows, 'jobs') : wwwPopup(key, z.rows)), popupSizeOptions());
