@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101o">
+<link rel="stylesheet" href="assets/style.css?v=20270101p">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101o"></script>
+<script src="assets/common.js?v=20270101p"></script>
 <script>
 (async function () {
   'use strict';
@@ -288,7 +288,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101o').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270101p').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1804,13 +1804,13 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     wwwLayer.addTo(map);
   }
   // the industry table scrolls sideways when its years don't fit: the industry names stay pinned on the left, and it opens
-  // scrolled to the chosen year (for the newest year, to the end, where the places on the map stand beside it)
+  // with the chosen year in view (the newest year comes first, beside the places on the map)
   function wwwScroll(el) {
     const sc = el && el.querySelector('.www-scroll'); if (!sc) return;
     const more = el.querySelector('.www-more'), over = sc.scrollWidth > sc.clientWidth + 2; if (more) more.hidden = !over;
     if (!over) return;
     const sel = sc.querySelector('th.www-sel'), first = sc.querySelector('th');
-    if (!sel || wwwYear === String(wwwReports()[0].year)) { sc.scrollLeft = sc.scrollWidth; return; }
+    if (!sel) return;
     sc.scrollLeft = Math.max(0, sel.offsetLeft - (first ? first.offsetWidth : 0) - (sc.clientWidth - (first ? first.offsetWidth : 0) - sel.offsetWidth) / 2);
   }
   // a small line chart of a series of [year, value] (null: no figure that year)
@@ -1838,7 +1838,9 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     const mine = {}; live.forEach((r) => { const s = sec(r) || '?', k = GL.empCount(r); const o = (mine[s] = mine[s] || [0, 0, 0]); o[0]++; if (k != null) { o[1]++; o[2] += k; } });
     const all = live.reduce((a, r) => { const k = GL.empCount(r); if (k != null) { a[0]++; a[1] += k; } return a; }, [0, 0]);
     // jobs by industry in each year whose report is on the map (columns, oldest to newest)
-    const indReps = reps.filter((r) => r.emp && r.emp[key]).reverse();
+    // newest first, so the chosen year's figures sit beside the places on the map; older years run on to the right
+    const indReps = reps.filter((r) => r.emp && r.emp[key]);
+    const yr = (f, mapCells) => { const cs = indReps.map(f); if (now) cs.splice(1, 0, mapCells); return cs.join(''); };
     const sectors = Object.assign({}, ...reps.map((r) => r.sectors || {}));
     const codes = [...new Set(indReps.flatMap((r) => Object.keys(r.emp[key]).filter((k) => k !== 'all')))]
       .sort((a, b) => ((e && e[b]) || 0) - ((e && e[a]) || 0) || a.localeCompare(b));
@@ -1848,8 +1850,8 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       const subs = [...new Set(indReps.flatMap((r) => Object.keys((r.mfg && r.mfg[key]) || {})))]
         .filter((t) => indReps.some((r) => r.mfg && r.mfg[key] && (r.mfg[key][t] == null || r.mfg[key][t] > 0)));
       const at = (r, t) => (r.mfg && r.mfg[key] && t in r.mfg[key] ? r.mfg[key][t] : undefined);
-      const sel = rep || indReps[indReps.length - 1]; subs.sort((a, b) => ((at(sel, b) || 0) - (at(sel, a) || 0)) || a.localeCompare(b));
-      return subs.map((t) => `<tr class="www-sub"><td>${GL.esc(GL.titleCase(t))}</td>${indReps.map((r) => `<td${String(r.year) === wwwYear ? ' class="www-sel"' : ''}>${at(r, t) === undefined ? '' : n(at(r, t))}</td>`).join('')}${now ? '<td></td><td></td>' : ''}</tr>`).join('');
+      const sel = rep || indReps[0]; subs.sort((a, b) => ((at(sel, b) || 0) - (at(sel, a) || 0)) || a.localeCompare(b));
+      return subs.map((t) => `<tr class="www-sub"><td>${GL.esc(GL.titleCase(t))}</td>${yr((r) => `<td${String(r.year) === wwwYear ? ' class="www-sel"' : ''}>${at(r, t) === undefined ? '' : n(at(r, t))}</td>`, '<td></td><td></td>')}</tr>`).join('');
     };
     return `<div class="idfpr-pop www-pop"><div class="idfpr-pop-head"><h3 style="margin:0 0 4px">ZIP code ${GL.esc(key.replace(',', ' and '))}, March ${GL.esc(wwwYear)}</h3>
       <div class="muted" style="font-size:12px">Private-sector jobs covered by unemployment insurance, from the Illinois Department of Employment Security's <a href="https://ides.illinois.gov/resources/labor-market-information/where-workers-work.html" target="_blank" rel="noopener">Where Workers Work ↗</a>. IDES publishes only these totals; its records of each employer are confidential by law. Past years are as revised in the newest report on the map (${GL.esc(newest)}).</div></div>
@@ -1859,9 +1861,9 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       ${now ? `<p style="margin:8px 0">The map has <b>${live.length.toLocaleString()}</b> active places here; ${all[0] ? `${all[0].toLocaleString()} of them have a public employee count or estimate, <b>${all[1].toLocaleString()}</b> people in all${jobs ? ` (${Math.round(100 * all[1] / jobs)}% of IDES's jobs)` : ''}` : 'none of them has a public employee count'}.</p>` : ''}
       ${indReps.length ? `<div class="omb-sub" style="margin-top:8px">Jobs by industry${indReps.length > 1 ? ', in each year whose report is on the map' : ''}</div>
       <div class="muted" style="font-size:12px">Each year as its own report published it${indReps.length > 1 || String(indReps[0].year) !== newest ? '; the totals above use later revisions, so they can differ a little' : ''}.</div>
-      <div class="www-scroll"><table class="idfpr-t www-t"><thead><tr><th scope="col">Industry (NAICS sector)</th>${indReps.map((r) => `<th scope="col"${String(r.year) === wwwYear ? ' class="www-sel"' : ''}>${GL.esc(r.year)}</th>`).join('')}${now ? '<th scope="col">Places on the map</th><th scope="col">Employees known on the map</th>' : ''}</tr></thead><tbody>
-      <tr class="www-all"><td>All industries</td>${indReps.map((r) => cell(r, 'all')).join('')}${now ? `<td>${live.length.toLocaleString()}</td><td>${all[1] ? all[1].toLocaleString() : ''}</td>` : ''}</tr>` +
-      codes.map((c) => { const m = mine[c] || [0, 0, 0]; return `<tr><td>${GL.esc(sectors[c] ? GL.titleCase(sectors[c]) : c)} <span class="muted">(${GL.esc(c)})</span></td>${indReps.map((r) => cell(r, c)).join('')}${now ? `<td>${m[0] ? m[0].toLocaleString() : ''}</td><td>${m[1] ? `${m[2].toLocaleString()} <span class="muted">(${m[1].toLocaleString()} place${m[1] === 1 ? '' : 's'})</span>` : ''}</td>` : ''}</tr>` + (c === '31-33' ? mfgRows() : ''); }).join('') +
+      <div class="www-scroll"><table class="idfpr-t www-t"><thead><tr><th scope="col">Industry (NAICS sector)</th>${yr((r) => `<th scope="col"${String(r.year) === wwwYear ? ' class="www-sel"' : ''}>${GL.esc(r.year)}</th>`, '<th scope="col" class="www-map">Places on the map</th><th scope="col" class="www-map">Employees known on the map</th>')}</tr></thead><tbody>
+      <tr class="www-all"><td>All industries</td>${yr((r) => cell(r, 'all'), `<td class="www-map">${live.length.toLocaleString()}</td><td class="www-map">${all[1] ? all[1].toLocaleString() : ''}</td>`)}</tr>` +
+      codes.map((c) => { const m = mine[c] || [0, 0, 0]; return `<tr><td>${GL.esc(sectors[c] ? GL.titleCase(sectors[c]) : c)} <span class="muted">(${GL.esc(c)})</span></td>${yr((r) => cell(r, c), `<td class="www-map">${m[0] ? m[0].toLocaleString() : ''}</td><td class="www-map">${m[1] ? `${m[2].toLocaleString()} <span class="muted">(${m[1].toLocaleString()} place${m[1] === 1 ? '' : 's'})</span>` : ''}</td>`)}</tr>` + (c === '31-33' ? mfgRows() : ''); }).join('') +
       `</tbody></table></div><div class="muted www-more" hidden>Scroll sideways for the other years.</div>` : ''}
       ${!e ? `<p class="muted" style="font-size:12px">${rep ? `IDES's ${GL.esc(wwwYear)} report has this ZIP code's industry table as a picture that could not be read, so only its total is shown for ${GL.esc(wwwYear)}.` : `No industry detail for ${GL.esc(wwwYear)}: only the totals, from a later report. An administrator can upload the ${GL.esc(wwwYear)} report on Data Updates.`}</p>` : ''}
       <div class="muted" style="font-size:12px;margin-top:6px">${now ? 'Places without an industry code are not in the industry rows. Employee counts on the map come from OSHA injury reports and the team, and estimates from State incentive reports, Paycheck Protection Program loans and motor carrier registrations. ' : ''}Government jobs are not in IDES's figures.</div></div>`;

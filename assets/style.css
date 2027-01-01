@@ -1428,3 +1428,4 @@ body.filter-hidden .q-help { left: 12px; }
 .www-scroll .www-t th:first-child, .www-scroll .www-t td:first-child { position: sticky; left: 0; z-index: 1; background: #fff; white-space: normal; min-width: 170px; max-width: 230px; box-shadow: 1px 0 0 #e3ddd2; }
 .www-scroll .www-t tr.www-all td:first-child { background: #fff; }
 .www-more { font-size: 11.5px; margin-top: 2px; }
+.www-t .www-map { background: #f6f3ec; }
