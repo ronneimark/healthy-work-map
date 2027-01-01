@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101v">
+<link rel="stylesheet" href="assets/style.css?v=20270101w">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101v"></script>
+<script src="assets/common.js?v=20270101w"></script>
 <script>
 (async function () {
   'use strict';
@@ -288,7 +288,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101v').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270101w').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1791,7 +1791,8 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     Object.entries(wwwZip).forEach(([key, z]) => {
       const n = wwwJobs(key, wwwYear); if (n == null) return;
       const m = L.circleMarker(z.at, { pane: 'wwwPane', radius: 8 + 26 * Math.sqrt(n / max), color: '#1f5f8b', weight: 2, fillColor: '#4a90c2', fillOpacity: 0.3 });
-      m.bindTooltip(`${key.replace(',', ' and ')}: ${n.toLocaleString()} private-sector jobs in March ${GL.esc(wwwYear)} (IDES)`, { direction: 'top' });
+      m.bindTooltip(`${key.replace(',', ' and ')}: ${n.toLocaleString()} private-sector jobs in March ${GL.esc(wwwYear)} (IDES)`, { direction: 'top', offset: [0, -m.getRadius()] });
+      m.on('tooltipopen', (ev) => circleTip(m, ev.tooltip));   // (on the side of the circle with room for all of it)
       m.bindPopup(() => wwwPopup(key, z.rows), popupSizeOptions());
       m.on('popupopen', (ev) => setTimeout(() => wwwScroll(ev.popup.getElement()), 150));   // (after the map refits the popup's height, at 60 ms, which redraws it)
       wwwLayer.addLayer(m);
@@ -1841,6 +1842,15 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     if (step[0] && sc._wwwSet) sc._wwwSet((sc._wwwX || 0) + step[0]);
     if (step[1] && c) c.scrollTop += step[1];
   }, true);
+  // a circle's tooltip opens on the side of the circle with the most room for all of it, clear of the circle's edge
+  function circleTip(m, tt) {
+    const el = tt.getElement(); if (!el) return;
+    const p = map.latLngToContainerPoint(m.getLatLng()), sz = map.getSize(), R = m.getRadius(), g = R + 10;
+    const d = bestSide({ top: p.y - g, bottom: sz.y - p.y - g, left: p.x - g, right: sz.x - p.x - g }, el.offsetWidth, el.offsetHeight);
+    if (tt.options.direction === d) return;
+    tt.options.direction = d; tt.options.offset = { top: [0, -R], bottom: [0, R], left: [-R, 0], right: [R, 0] }[d];
+    tt.update();
+  }
   // a small line chart of a series of [year, value] (null: no figure that year)
   function wwwSpark(pts, color) {
     const P = pts.filter((p) => p[1] != null); if (P.length < 2) return '';
