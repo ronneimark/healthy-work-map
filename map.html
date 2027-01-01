@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101z">
+<link rel="stylesheet" href="assets/style.css?v=20270101aa">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101z"></script>
+<script src="assets/common.js?v=20270101aa"></script>
 <script>
 (async function () {
   'use strict';
@@ -288,7 +288,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101z').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270101aa').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1684,7 +1684,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
             const x = feats.filter((f) => (bndRegs(f) || ['else']).includes(g)).sort(order); if (!x.length) return '';
             const on = x.filter((f) => bndShown[k].has(f.properties.id)).length;
             return `<button type="button" class="legend-subhead ca-group${on ? '' : ' cat-off'}" data-bnd-group="${k}:${g}" aria-pressed="${on === x.length}" title="Show only, add or remove the ${GL.esc(h)}'s ${GL.esc(B.title.toLowerCase())}">${GL.esc(h)} <span class="ca-group-n">${on === x.length ? x.length : on + ' of ' + x.length}</span></button>` + x.map(item).join(''); }).join(''); })() +
-        `<div class="zon-note">${GL.esc(B.note)} The number is the share of Greater Lawndale's area inside it. Click an area on the map for details${fill ? '' : ' (when it is the background color)'}.${fill ? ' Picking areas here also shows only the establishments inside them.' : ''}</div></div>`;
+        `<div class="zon-note">${GL.esc(B.note)} The number is the share of Greater Lawndale's area inside it. Double-click an area on the map to show only that area; right-click it for details${fill ? '' : ' (when it is the background color)'}.${fill ? ' Picking areas here also shows only the establishments inside them.' : ''}</div></div>`;
       function item(f) { const p = f.properties, on = bndShown[k].has(p.id), c = bndColor[k + ':' + p.id];
           const sw = fill ? `<span class="zon-swatch" style="background:${c}${view.lines.has(k) ? ';box-shadow:inset 0 0 0 2px ' + B.line : ''}" aria-hidden="true"></span>`
             : `<span class="bnd-swatch" style="border-color:${B.line}" aria-hidden="true"></span>`;
@@ -1720,6 +1720,8 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     const both = zipBoth(); document.body.classList.toggle('zip-both', both);
     const shared = new Set(Object.keys(wwwZip || {}).flatMap((k) => k.split(',')));
     document.querySelectorAll('.lic-zip-label').forEach((el) => el.classList.toggle('has-jobs', both && shared.has(el.dataset.zip)));
+    // one circle per ZIP code: the licensee circle hides where the jobs circle (and its tabbed popup) stands for both
+    if (idfprLayer) idfprLayer.eachLayer((l) => { if (l._zip && l.getElement && l.getElement()) l.getElement().style.display = both && shared.has(l._zip) ? 'none' : ''; });
   }
   document.addEventListener('change', (e) => { if (e.target.id === 'chk-idfpr' || e.target.id === 'chk-ideswww') setTimeout(syncZipBoth, 0); });
   function zipCombo(key, rows, first) {   // key: the jobs key ("60623", or "60610,60654"); first: 'jobs' or a licensee ZIP code
@@ -1763,6 +1765,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       Object.entries(idfprData.zips).forEach(([zip, z]) => {
         if (!z.center) return; const n = tot(z);
         const m = L.circleMarker(z.center, { pane: 'idfprPane', className: 'zip-ring', radius: 10 + 22 * Math.sqrt(n / max), color: '#5b3a8c', weight: 3, fillColor: '#8a63c4', fillOpacity: 0.3 });
+        m._zip = zip; m.on('add', () => syncZipBoth());
         m.bindTooltip(`Licensees · ${zip}: ${n.toLocaleString()} active individual licenses`, { direction: 'top', offset: [0, -m.getRadius()] });
         m.on('tooltipopen', (ev) => circleTip(m, ev.tooltip));
         // its ZIP code label opens the popup too (it stands above the place markers)
@@ -2312,9 +2315,11 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   /* A boundary's or zoning district's popup opens a moment after a single click, so a double click on the map's background
      (which filters to that area) cancels it instead of opening it and moving the map between the two clicks. */
   var areaPopTimer = 0;
+  // an area of an overlay (a boundary or zoning area as the background color): a single click does nothing (a double-click
+  // shows only that area; see the map's dblclick handler), and a right-click (a long press on a touch screen) opens its details
   function waitForDouble(l) {
     l.off('click', l._openPopup, l);
-    l.on('click', (e) => { clearTimeout(areaPopTimer); const at = e.latlng; areaPopTimer = setTimeout(() => { areaPopTimer = 0; l.openPopup(at); }, 320); });
+    l.on('contextmenu', (e) => { clearTimeout(areaPopTimer); if (e.originalEvent) e.originalEvent.preventDefault(); l.openPopup(e.latlng); });
   }   // (var: boundary layers bind their popups before this line runs)
   function popupSizeOptions() {
     const w = Math.max(320, Math.min(POPUP_W || 680, map.getSize().x - 60));
