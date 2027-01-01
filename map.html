@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101q">
+<link rel="stylesheet" href="assets/style.css?v=20270101r">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101q"></script>
+<script src="assets/common.js?v=20270101r"></script>
 <script>
 (async function () {
   'use strict';
@@ -288,7 +288,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101q').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270101r').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1823,7 +1823,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     const step = { ArrowLeft: [-90, 0], ArrowRight: [90, 0], ArrowUp: [0, -36], ArrowDown: [0, 36], PageUp: [0, -(sc.clientHeight - 40)], PageDown: [0, sc.clientHeight - 40], Home: [-1e6, 0], End: [1e6, 0] }[e.key];
     if (!step || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault(); e.stopPropagation();
-    sc.scrollBy({ left: step[0], top: step[1], behavior: Math.abs(step[0]) > 1e5 ? 'auto' : 'smooth' });
+    sc.scrollLeft += step[0]; sc.scrollTop += step[1];   // (a jump: smooth scrolling is unreliable inside the popup)
   }, true);
   // a small line chart of a series of [year, value] (null: no figure that year)
   function wwwSpark(pts, color) {
