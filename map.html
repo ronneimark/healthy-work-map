@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101n">
+<link rel="stylesheet" href="assets/style.css?v=20270101o">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101n"></script>
+<script src="assets/common.js?v=20270101o"></script>
 <script>
 (async function () {
   'use strict';
@@ -288,7 +288,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101n').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270101o').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1793,7 +1793,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       const m = L.circleMarker(z.at, { pane: 'wwwPane', radius: 8 + 26 * Math.sqrt(n / max), color: '#1f5f8b', weight: 2, fillColor: '#4a90c2', fillOpacity: 0.3 });
       m.bindTooltip(`${key.replace(',', ' and ')}: ${n.toLocaleString()} private-sector jobs in March ${GL.esc(wwwYear)} (IDES)`, { direction: 'top' });
       m.bindPopup(() => wwwPopup(key, z.rows), popupSizeOptions());
-      m.on('popupopen', (ev) => requestAnimationFrame(() => requestAnimationFrame(() => wwwScroll(ev.popup.getElement()))));   // (once the popup is laid out)
+      m.on('popupopen', (ev) => setTimeout(() => wwwScroll(ev.popup.getElement()), 150));   // (after the map refits the popup's height, at 60 ms, which redraws it)
       wwwLayer.addLayer(m);
       // its ZIP code label opens the popup too: the label stands above the place markers, which can cover the circle
       const lab = L.marker(z.at, { pane: 'idfprLabels', keyboard: false, title: `ZIP code ${key.replace(',', ' and ')}: jobs in March ${wwwYear}`,
