@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101d">
+<link rel="stylesheet" href="assets/style.css?v=20270101e">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -112,6 +112,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     <button type="button" class="mb-btn" id="mb-dist" aria-haspopup="true" aria-expanded="false" aria-controls="mb-dist-pop">&#8982; <span id="mb-dist-label">Distance</span></button>
     <label class="mb-btn mb-inactive" title="Land the City of Chicago owns or leases now (the City-Owned Land Inventory): vacant lots, City buildings and other parcels, with who manages each and whether it is for sale; and land it sold in the past 24 months, shown as hollow purple circles (no longer City property). Not part of the business directory."><input type="checkbox" id="chk-cityland"> City-owned land</label>
     <label class="mb-btn mb-inactive" title="Individual professional licenses (State): nurses, barbers, electricians and the other professions the Illinois Department of Financial and Professional Regulation licenses, counted by ZIP code (the State gives no street address for a person)"><input type="checkbox" id="chk-idfpr"> Licensees by ZIP code</label>
+    <label class="mb-btn mb-inactive" title="Private-sector jobs in each Chicago ZIP code, by industry, and how many of them the places on this map account for (Illinois Department of Employment Security, Where Workers Work: totals only, as the State keeps employer records confidential)"><input type="checkbox" id="chk-ideswww"> Jobs by ZIP code</label>
     <label class="mb-btn mb-inactive" title="Also show places marked closed or inactive (faded on the map)"><input type="checkbox" id="m-inactive"> <span id="m-inactive-l">Include inactive</span></label>
     <button type="button" class="mb-btn mb-draw" id="mb-draw" aria-pressed="false" title="Draw an area on the map; the map and list keep only what is inside">&#9998; Draw</button>
     <button type="button" class="mb-btn mb-draw mb-x" id="mb-draw-clear" hidden title="Remove the area you drew">Drawn area &times;</button>
@@ -191,7 +192,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101d"></script>
+<script src="assets/common.js?v=20270101e"></script>
 <script>
 (async function () {
   'use strict';
@@ -286,7 +287,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101d').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270101e').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1737,6 +1738,55 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       });
     }
     idfprLayer.addTo(map);
+  }
+  /* ---- Jobs and workplaces by ZIP code (IDES's Where Workers Work, data/ideswww.json): a layer of its own, loaded only when
+     chosen. Circles sized by the ZIP code's private-sector jobs, at the middle of the places on the map in it; the popup sets
+     IDES's jobs and establishments by industry beside the places on this map and the employees they are known to have. ---- */
+  document.addEventListener('change', (e) => { if (e.target.id === 'chk-ideswww') showWww(e.target.checked); });
+  var wwwLayer = null, wwwData = null;
+  async function showWww(on) {
+    if (!on) { if (wwwLayer) map.removeLayer(wwwLayer); return; }
+    if (!wwwData) {
+      try { wwwData = await GL.fetchRetry('admin/data.php?f=ideswww', { credentials: 'same-origin' }).then((r) => r.json()); } catch (e) { wwwData = null; }
+      if (!wwwData || !wwwData.emp) { alertIdfpr('The jobs by ZIP code are not on the map yet. An administrator can add them from Data Updates (Jobs and workplaces by ZIP code).'); const c = $('chk-ideswww'); if (c) c.checked = false; wwwData = null; return; }
+    }
+    if (!wwwLayer) {
+      if (!map.getPane('wwwPane')) map.createPane('wwwPane').style.zIndex = 445;
+      if (!map.getPane('idfprLabels')) { const lp = map.createPane('idfprLabels'); lp.style.zIndex = 640; lp.style.pointerEvents = 'none'; }
+      // the places on the map in each ZIP code (a group such as "60610,60654" takes the places of each): where to draw its circle, and what the map knows of it
+      const byZip = {};
+      data.forEach((r) => { const z = GL.clean(r['ZIP CODE']).slice(0, 5); if (!z) return; (byZip[z] = byZip[z] || []).push(r); });
+      wwwLayer = L.layerGroup();
+      const max = Math.max(1, ...Object.values(wwwData.emp).map((e) => e.all || 0));
+      Object.entries(wwwData.emp).forEach(([key, e]) => {
+        const rows = key.split(',').flatMap((z) => byZip[z] || []), pts = rows.filter((r) => +r.LATITUDE && +r.LONGITUDE);
+        if (pts.length < 3) return;   // (a ZIP code outside the map's areas)
+        const lat = pts.map((r) => +r.LATITUDE).sort((a, b) => a - b)[pts.length >> 1], lng = pts.map((r) => +r.LONGITUDE).sort((a, b) => a - b)[pts.length >> 1];
+        const m = L.circleMarker([lat, lng], { pane: 'wwwPane', radius: 10 + 24 * Math.sqrt((e.all || 0) / max), color: '#1f5f8b', weight: 2, fillColor: '#4a90c2', fillOpacity: 0.3 });
+        m.bindTooltip(`${key.replace(',', ' and ')}: ${(e.all || 0).toLocaleString()} private-sector jobs (IDES, March ${GL.esc(wwwData.year || '')})`, { direction: 'top' });
+        m.bindPopup(() => wwwPopup(key, e, rows), popupSizeOptions());
+        wwwLayer.addLayer(m);
+        wwwLayer.addLayer(L.marker([lat, lng], { pane: 'idfprLabels', interactive: false, keyboard: false,
+          icon: L.divIcon({ className: 'idfpr-zip-label www-zip-label', iconSize: [key.length > 5 ? 96 : 48, 18], iconAnchor: [key.length > 5 ? 48 : 24, 9], html: GL.esc(key.replace(',', ' & ')) }) }));
+      });
+    }
+    wwwLayer.addTo(map);
+  }
+  function wwwPopup(key, e, rows) {
+    const n = (v) => (v == null ? '<span class="muted" title="Not published by IDES, to keep employers\' figures confidential">withheld</span>' : v.toLocaleString());
+    const live = rows.filter((r) => !GL.isInactive(r));
+    const sec = (r) => { const c = String(GL.clean(r['NAICS CODE'])).slice(0, 2); return /^3[1-3]$/.test(c) ? '31-33' : /^4[45]$/.test(c) ? '44-45' : /^4[89]$/.test(c) ? '48-49' : c; };
+    const mine = {}; live.forEach((r) => { const s = sec(r) || '?', k = GL.empCount(r); const o = (mine[s] = mine[s] || [0, 0, 0]); o[0]++; if (k != null) { o[1]++; o[2] += k; } });
+    const all = live.reduce((a, r) => { const k = GL.empCount(r); if (k != null) { a[0]++; a[1] += k; } return a; }, [0, 0]);
+    const codes = Object.keys(e).filter((k) => k !== 'all').sort((a, b) => (e[b] || 0) - (e[a] || 0));
+    const est = (wwwData.est || {})[key], yrs = wwwData.years || [], last = est ? est[est.length - 1] : null, first = est ? est.find((v) => v != null) : null, firstY = est ? yrs[est.findIndex((v) => v != null)] : '';
+    return `<div class="idfpr-pop www-pop"><div class="idfpr-pop-head"><h3 style="margin:0 0 4px">ZIP code ${GL.esc(key.replace(',', ' and '))}</h3>
+      <div class="muted" style="font-size:12px">Private-sector jobs covered by unemployment insurance, March ${GL.esc(wwwData.year || '')}, from the Illinois Department of Employment Security's <a href="https://ides.illinois.gov/resources/labor-market-information/where-workers-work.html" target="_blank" rel="noopener">Where Workers Work ↗</a>. IDES publishes only these totals; its records of each employer are confidential by law.</div></div>
+      <p style="margin:8px 0"><b>${n(e.all)}</b> jobs at ${last != null ? `<b>${last.toLocaleString()}</b> workplaces (establishments) in ${GL.esc(yrs[yrs.length - 1] || '')}${first != null && firstY !== yrs[yrs.length - 1] ? `, ${last >= first ? 'up' : 'down'} from ${first.toLocaleString()} in ${GL.esc(firstY)}` : ''}` : 'its workplaces'}.
+      The map has <b>${live.length.toLocaleString()}</b> active places here; ${all[0] ? `${all[0].toLocaleString()} of them have a public employee count or estimate, <b>${all[1].toLocaleString()}</b> people in all${e.all ? ` (${Math.round(100 * all[1] / e.all)}% of IDES's jobs)` : ''}` : 'none of them has a public employee count'}.</p>
+      <table class="idfpr-t www-t"><thead><tr><th scope="col">Industry (NAICS sector)</th><th scope="col">Jobs (IDES)</th><th scope="col">Places on the map</th><th scope="col">Employees known on the map</th></tr></thead><tbody>` +
+      codes.map((c) => { const m = mine[c] || [0, 0, 0]; return `<tr><td>${GL.esc((wwwData.sectors || {})[c] || c)} <span class="muted">(${GL.esc(c)})</span></td><td>${n(e[c])}</td><td>${m[0] ? m[0].toLocaleString() : ''}</td><td>${m[1] ? `${m[2].toLocaleString()} <span class="muted">(${m[1].toLocaleString()} place${m[1] === 1 ? '' : 's'})</span>` : ''}</td></tr>`; }).join('') +
+      `</tbody></table><div class="muted" style="font-size:12px;margin-top:6px">Places without an industry code are not in the table. Employee counts on the map come from OSHA injury reports and the team, and estimates from State incentive reports, Paycheck Protection Program loans and motor carrier registrations; government jobs are not in IDES's figures.</div></div>`;
   }
   /* ---- City-owned land (data/cityland_parcels.json): the parcels the City owns or leases now, a layer of its own apart from
      the places and the directory, loaded only when chosen. Teal: owned; amber: leased; an orange ring: open for sale

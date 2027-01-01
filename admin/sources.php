@@ -216,7 +216,7 @@ function src_list($k, $open) { $CS = portal_card_sources($k); ?>
 <?php
 // the sources in the order of the map's filters and popups, under the same headings (any source not named here goes last)
 $SRC_GROUPS = [
-  'Business details' => ['owners', 'idfpr', 'fmcsa', 'irs', 'wards', 'citysvc'],
+  'Business details' => ['owners', 'idfpr', 'fmcsa', 'ideswww', 'irs', 'wards', 'citysvc'],
   'Labor and Employment Relations' => ['nlrb', 'whd', 'ihrc', 'warn', 'visa', 'lm20', 'dtla', 'idoldebar', 'idolpea'],
   'Community and Worker Health' => ['env', 'osha', 'ita', 'itac', 'sir', 'iwcc', 'idphnh', 'bldg', 'permits', 'echo', 'tri', 'asb', 'food', 'sr311'],
   'Grants' => ['sbif', 'tif', 'tifworks', 'nof', 'cdg', 'stgrants', 'dceoca', 'edge', 'ppp'],
@@ -328,13 +328,14 @@ if ($rest) $SRC_GROUPS['Other sources'] = $rest;
       <form method="post" class="row inline"><?= csrf_field() ?><input type="hidden" name="source" value="<?= h($k) ?>"><input type="hidden" name="action" value="discard"><button class="btn">Discard</button></form>
     </div>
   <?php elseif ($up): ?>
-    <form method="post" class="row" enctype="multipart/form-data"<?= !empty($S['pdfHead']) ? ' data-pdf-csv data-pdf-head="' . h($S['pdfHead']) . '"' : '' ?> onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Starting…'">
+    <form method="post" class="row" enctype="multipart/form-data"<?= !empty($S['pdfHead']) ? ' data-pdf-csv data-pdf-head="' . h($S['pdfHead']) . '"' : '' ?><?= !empty($S['wwwPdf']) ? ' data-www-pdf' : '' ?> onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Starting…'">
       <?= csrf_field() ?><input type="hidden" name="source" value="<?= h($k) ?>"><input type="hidden" name="action" value="download">
       <input type="file" name="<?= !empty($S['multi']) ? 'file[]' : 'file' ?>"<?= !empty($S['multi']) ? ' multiple' : '' ?> accept="<?= !empty($S['accept']) ? h($S['accept']) : ($k === 'warn' ? '.xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv' : (in_array($k, ['pol', 'fedc', 'delinq', 'tri'], true) ? '.csv,.txt,.tsv,.zip,.gz,text/csv,text/plain' : '.csv,text/csv')) ?>" required aria-label="<?= h($S['title']) ?> file<?= !empty($S['multi']) ? 's' : '' ?>">
       <button class="btn primary">Upload and preview</button><?php if (!empty($S['multi'])): ?> <span class="muted small">You can choose several files at once.</span><?php endif; ?>
       <span class="muted small">The server accepts files up to <?= h(ini_get('upload_max_filesize')) ?>.</span>
     </form>
     <?php if (!empty($S['pdfHead'])): ?><script src="../assets/pdf_to_csv.js?v=20261227n"></script><?php endif; ?>
+    <?php if (!empty($S['wwwPdf'])): ?><script src="../assets/www_pdf.js?v=20270101e"></script><?php endif; ?>
     <?php if (!empty($S['years']) && !empty($yrs)): ?>
       <form method="post" class="row inline yrs-rm" data-confirm="Take this year off the map? The file before is kept in data/backup/portal/."><?= csrf_field() ?><input type="hidden" name="source" value="<?= h($k) ?>"><input type="hidden" name="action" value="remove_year">
         <label class="muted small">Take a year off the map: <select name="year"><?php foreach (array_reverse($yrs) as $y) echo '<option>' . $y . '</option>'; ?></select></label> <button class="btn">Take off</button></form>

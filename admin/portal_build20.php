@@ -97,3 +97,37 @@ function portal_build_fmcsa(&$log) {
     number_format(count($sites)) . " joined to a place on the map at the same address with a like name ($kept already on the map, $new new" . ($gone ? ", $gone no longer matched" : '') . ')',
     number_format(count($review)) . ' others for the team to review before any becomes a place (' . number_format(count($big)) . ' with two or more power units); listed in the details']];
 }
+
+/* ---------------- Jobs and workplaces by ZIP code (IDES, Where Workers Work) ----------------
+ * IDES's yearly Where Workers Work report (a PDF), read in the browser by assets/www_pdf.js: private-sector jobs covered by
+ * unemployment insurance in each Chicago ZIP code by industry sector in March of the report year (Tables 9-16), and the
+ * number of covered establishments in each ZIP code from 2006 on (Table 35). IDES publishes only these totals: employer
+ * records are confidential under the Unemployment Insurance Act (820 ILCS 405/1900). Several ZIP codes are reported
+ * together ("60610,60654"); O'Hare is 60666. data/ideswww.json: {source, updated, year, years, sectors, emp: {zip: {all,
+ * sector code: jobs or null (suppressed)}}, est: {zip: [count per year]}} */
+function portal_build_ideswww(&$log, $file = null) {
+  if (!$file || !is_file($file)) throw new RuntimeException('Choose the Where Workers Work report (the PDF from IDES) to upload.');
+  $raw = (string) file_get_contents($file);
+  if (str_starts_with($raw, '%PDF-')) throw new RuntimeException('The PDF reached the server as it is: this page reads it in your browser first. Reload the page and choose the PDF again.');
+  $d = json_decode($raw, true);
+  if (!is_array($d) || empty($d['emp']) || !is_array($d['emp'])) throw new RuntimeException('The file has no ZIP code employment tables in it.');
+  $emp = []; $est = []; $jobs = 0;
+  foreach ($d['emp'] as $z => $row) {
+    if (!preg_match('/^60\d{3}(,60\d{3})*$/', (string) $z) || !is_array($row)) continue;
+    $o = []; foreach ($row as $k => $v) if (preg_match('/^(all|\d\d(-\d\d)?)$/', (string) $k)) $o[$k] = is_numeric($v) ? (int) $v : null;
+    if (!isset($o['all'])) continue;
+    $emp[$z] = $o; $jobs += $o['all'];
+  }
+  foreach ((array) ($d['est'] ?? []) as $z => $v) if (preg_match('/^60\d{3}(,60\d{3})*$/', (string) $z) && is_array($v)) $est[$z] = array_map(fn($x) => is_numeric($x) ? (int) $x : null, array_values($v));
+  if (count($emp) < 20) throw new RuntimeException('Only ' . count($emp) . ' ZIP codes were read from the report, fewer than expected: it may not be the Where Workers Work report, or its layout has changed.');
+  $year = preg_match('/^\d{4}$/', (string) ($d['year'] ?? '')) ? $d['year'] : '';
+  $years = array_values(array_filter(array_map('strval', (array) ($d['years'] ?? [])), fn($y) => preg_match('/^\d{4}$/', $y)));
+  $sectors = []; foreach ((array) ($d['sectors'] ?? []) as $k => $v) if (preg_match('/^\d\d(-\d\d)?$/', (string) $k)) $sectors[$k] = portal_ws($v, 80);
+  portal_stage_file('ideswww', 'ideswww.json', ['source' => 'Illinois Department of Employment Security, Where Workers Work', 'updated' => date('n/j/Y'), 'year' => $year, 'years' => $years,
+    'sectors' => $sectors ?: new stdClass(), 'emp' => $emp, 'est' => $est ?: new stdClass()]);
+  foreach ((array) ($d['problems'] ?? []) as $p) $log[] = 'A row that could not be read: ' . portal_ws($p, 80);
+  $cur = read_json('ideswww.json', []);
+  return ['lines' => [number_format(count($emp)) . ' Chicago ZIP codes (or groups of them) with private-sector jobs by industry, March ' . ($year ?: '?') . ': ' . number_format($jobs) . ' jobs in all',
+    number_format(count($est)) . ' ZIP codes with establishment counts' . ($years ? ' for ' . reset($years) . '–' . end($years) : ''),
+    !empty($cur['year']) ? 'Replaces the ' . $cur['year'] . ' report now on the map' : 'The first IDES report on the map']];
+}

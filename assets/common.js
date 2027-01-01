@@ -676,10 +676,52 @@
           : `NAICS${v ? ' ' + esc(v) : ''} ${esc(clean(r['NAICS CODE']))} &middot; ${esc(clean(r['NAICS TITLE']))}`}</span>` : ''}</div>${empLine(r)}${licenseChips(r)}`;
   }
   // the number of employees, when there is one (the latest OSHA injury report, or the map team's correction)
+  /* Establishment size in northeast Illinois by industry (IDES, Quarterly Census of Employment and Wages, 1st quarter 2025,
+     Economic Development Region 4): jobs by the size of the workplace, [size class, establishments (null: suppressed), jobs].
+     IDES's own grouping of sectors. An industry norm shown where no figure for the place itself is public. */
+  const IDES_SIZE = { asOf: '1st quarter 2025', url: 'https://ides.illinois.gov/content/dam/soi/en/web/ides/labor_market_information/quarterly_censusofemploymentwagesqcew/edr4.pdf', g: {
+    '11': ['agriculture, forestry, fishing and hunting', [[0, 478], [5, 506], [10, 666], [20, 856], [50, 611], [100, 593]]],
+    '21-22': ['mining and utilities', [[0, 303], [5, 306], [10, 531], [20, 1257], [50, 1907], [100, 1839], [250, 1761], [500, 8521]]],
+    '23': ['construction', [[0, 20080], [5, 14351], [10, 18884], [20, 30819], [50, 22440], [100, 23712], [250, 11778], [500, 7182]]],
+    '31-33': ['manufacturing', [[0, 7152], [5, 10428], [10, 20990], [20, 48096], [50, 57081], [100, 83657], [250, 58729], [500, 87655]]],
+    '42-49': ['wholesale and retail trade, transportation and warehousing', [[0, 42168], [5, 45272], [10, 73953], [20, 106561], [50, 113555], [100, 192121], [250, 104858], [500, 180138]]],
+    '51, 54': ['information and professional and technical services', [[0, 34386], [5, 25428], [10, 33640], [20, 53648], [50, 52375], [100, 68248], [250, 35566], [500, 94190]]],
+    '52, 53, 55': ['finance, insurance, real estate and management', [[0, 20690], [5, 21185], [10, 23783], [20, 33185], [50, 33537], [100, 56437], [250, 42738], [500, 105382]]],
+    '56, 81': ['administrative support and other services', [[0, 32606], [5, 29318], [10, 37730], [20, 52332], [50, 46413], [100, 66585], [250, 53317], [500, 119923]]],
+    '61': ['educational services', [[0, 2407], [5, 3316], [10, 6332], [20, 22724], [50, 35114], [100, 42003], [250, 45476], [500, 242898]]],
+    '62': ['health care and social assistance', [[0, 20775], [5, 26019], [10, 37330], [20, 53953], [50, 51723], [100, 86133], [250, 55094], [500, 300541]]],
+    '71-72': ['accommodation, food and entertainment', [[0, 14454], [5, 28407], [10, 65639], [20, 122698], [50, 72311], [100, 59141], [250, 34249], [500, 45827]]],
+    '92': ['public administration', [[0, 343], [5, 646], [10, 1605], [20, 6646], [50, 10000], [100, 20102], [250, 15973], [500, 83414]]] } };
+  const IDES_GROUP = { 11: '11', 21: '21-22', 22: '21-22', 23: '23', 31: '31-33', 32: '31-33', 33: '31-33', 42: '42-49', 44: '42-49', 45: '42-49', 48: '42-49', 49: '42-49',
+    51: '51, 54', 54: '51, 54', 52: '52, 53, 55', 53: '52, 53, 55', 55: '52, 53, 55', 56: '56, 81', 81: '56, 81', 61: '61', 62: '62', 71: '71-72', 72: '71-72', 92: '92' };
+  const SIZE_WORD = { 0: 'any size', 5: '5 or more employees', 10: '10 or more employees', 20: '20 or more employees', 50: '50 or more employees', 100: '100 or more employees', 250: '250 or more employees', 500: '500 or more employees' };
+  // the industry norm for a place's sector: the size of workplace the middle job is at, and the share of jobs at places under 20
+  function sizeNorm(r) {
+    const g = IDES_GROUP[String(clean(r['NAICS CODE'])).slice(0, 2)]; const G = g && IDES_SIZE.g[g]; if (!G) return null;
+    const rows = G[1], tot = rows.reduce((a, x) => a + x[1], 0); let cum = 0, mid = rows[0][0];
+    for (const x of rows) { cum += x[1]; if (cum >= tot / 2) { mid = x[0]; break; } }
+    const small = rows.filter((x) => x[0] < 20).reduce((a, x) => a + x[1], 0);
+    return { title: G[0], mid, small: Math.round(100 * small / tot) };
+  }
+  // the best public figure for the people working here when no employee count is: a State incentive report, a PPP loan, FMCSA drivers
+  function empEstimate(r) {
+    const rep = r._dca && r._dca.latest && r._dca.latest.find((p) => p.now && p.now[1]);
+    if (rep) return { n: Math.round(rep.now[1]), word: 'full-time employees', src: `DCEO Corporate Accountability report, ${rep.y}` };
+    const loan = r._ppp && r._ppp.loans.filter((x) => x[4]).sort((a, b) => String(b[0]).localeCompare(String(a[0])))[0];
+    if (loan) return { n: loan[4], word: 'jobs', src: `reported on a Paycheck Protection Program loan, ${String(loan[0]).slice(0, 4)}` };
+    if (r._mc && r._mc.dr) return { n: r._mc.dr, word: 'drivers', src: 'FMCSA motor carrier registration', atLeast: true };
+    return null;
+  }
   function empLine(r) {
-    const n = +String(r.EMPLOYEES == null ? '' : r.EMPLOYEES).replace(/,/g, ''); if (clean(r.EMPLOYEES) === '' || !isFinite(n)) return '';
-    const src = r._orig && 'EMPLOYEES' in r._orig ? 'map team' : r._empYear ? `OSHA injury report, ${r._empYear}` : '';
-    return `<div class="popup-emp"><b>${n.toLocaleString()}</b> employee${n === 1 ? '' : 's'}${src ? ` <small>(${esc(src)})</small>` : ''}</div>`;
+    const n = +String(r.EMPLOYEES == null ? '' : r.EMPLOYEES).replace(/,/g, '');
+    if (clean(r.EMPLOYEES) !== '' && isFinite(n)) {
+      const src = r._orig && 'EMPLOYEES' in r._orig ? 'map team' : r._empYear ? `OSHA injury report, ${r._empYear}` : '';
+      return `<div class="popup-emp"><b>${n.toLocaleString()}</b> employee${n === 1 ? '' : 's'}${src ? ` <small>(${esc(src)})</small>` : ''}</div>`;
+    }
+    const e = empEstimate(r);
+    if (e) return `<div class="popup-emp">${e.atLeast ? 'At least ' : 'About '}<b>${e.n.toLocaleString()}</b> ${esc(e.word)} <small>(${esc(e.src)}; an estimate of the people working here)</small></div>`;
+    const s = sizeNorm(r); if (!s) return '';
+    return `<div class="popup-emp popup-emp-norm"><small>No public count of employees here. In northeast Illinois, at least half of ${esc(s.title)} jobs are at workplaces with ${esc(SIZE_WORD[s.mid])}, and ${s.small}% are at workplaces with fewer than 20 (<a href="${esc(IDES_SIZE.url)}" target="_blank" rel="noopener">IDES</a>, ${esc(IDES_SIZE.asOf)}): an industry norm, not this place's count.</small></div>`;
   }
   // ---- Contact box: phone, email, website and social links found for the business.
   //      Each item carries a confidence: verified (checked by an administrator), or high / medium / low from web research.
@@ -4354,7 +4396,9 @@
       if (queued.size && !raf) raf = requestAnimationFrame(flush);
     }).observe(document.documentElement, { childList: true, subtree: true });
   }
-  window.GL = { fetchRetry, get LOAD_FAILED() { return LOAD_FAILED.slice(); }, get DATA_DOWNLOADED() { return DATA_DOWNLOADED; }, get AXLE() { return AXLE; }, get MERGENT() { return MERGENT; }, get LICENSED() { return LICENSED; }, get VERIFIED() { return VERIFIED; }, get ENV() { return ENV; }, get SBIF() { return SBIF; }, get TIF() { return TIF; }, get FOOD() { return FOOD; }, get NOF() { return NOF; }, get TIFWORKS() { return TIFWORKS; }, get OSHA() { return OSHA; }, get ITA() { return ITA; }, get BLDG() { return BLDG; }, get LOBBY() { return LOBBY; }, get POL() { return POL; }, get SLOB() { return SLOB; }, get FEDC() { return FEDC; }, get ASB() { return ASB; }, get CERT() { return CERT; }, get TAX_KIND() { return TAX_KIND; }, get TAXEX() { return TAXEX; }, get CITYLAND() { return CITYLAND; }, get CITYSVC() { return CITYSVC; }, cityOrg, get PAY() { return PAY; }, get PARCELS() { return PARCELS; }, get DELINQ() { return DELINQ; }, get PERMITS() { return PERMITS; }, get ECHO() { return ECHO; }, get PPP() { return PPP; }, get USASP() { return USASP; }, get STG() { return STG; }, get STC() { return STC; }, get DTLA() { return DTLA; }, get IDB() { return IDB; }, get IPEA() { return IPEA; }, get NHV() { return NHV; }, get DCA() { return DCA; }, get EDG() { return EDG; }, get IHR() { return IHR; }, get IWC() { return IWC; }, get IRS() { return IRS; }, get IRS_W() { return IRS_W; }, get TRI() { return TRI; }, get WARN() { return WARN; }, get SR311() { return SR311; }, get SIR() { return SIR; }, get LM20() { return LM20; }, get VISA() { return VISA; }, get IDFPR() { return IDFPR; }, get COUNTY() { return COUNTY; }, get WHD() { return WHD; }, get CDG() { return CDG; }, isInactive: (r) => !!r._inactive, inactiveReason: (r) => (r._inactive ? (r._inactive.reason === 'merged' && r._inactive.dup_of ? 'Merged into ' + r._inactive.dup_of : reasonOf(r._inactive).label) : ''), contactsFor, contactHtml, CONTACT_FIELDS, get EDITOR() { return EDITOR; }, titleCaseName, addrOf, naics8, licensesOf, licenseIcon, markerLicenseGroup, NO_LICENSE_STYLE, LICENSE_GROUPS, LICENSE_GROUP_ORDER, industryOf, industryCase, loadData, markerTriSvg, recordHTML, unconfRing, unconfTag, ensureDetail, needsDetail, openPrintable, sectorOf, styleOf, colorOf, nameOf, idOf, titleCase, esc, clean,
+  // the people known to work at a place: its employee count, or else the best public estimate (see empLine); null when neither
+  function empCount(r) { const n = +String(r.EMPLOYEES == null ? '' : r.EMPLOYEES).replace(/,/g, ''); if (clean(r.EMPLOYEES) !== '' && isFinite(n)) return n; const e = empEstimate(r); return e ? e.n : null; }
+  window.GL = { fetchRetry, empCount, get LOAD_FAILED() { return LOAD_FAILED.slice(); }, get DATA_DOWNLOADED() { return DATA_DOWNLOADED; }, get AXLE() { return AXLE; }, get MERGENT() { return MERGENT; }, get LICENSED() { return LICENSED; }, get VERIFIED() { return VERIFIED; }, get ENV() { return ENV; }, get SBIF() { return SBIF; }, get TIF() { return TIF; }, get FOOD() { return FOOD; }, get NOF() { return NOF; }, get TIFWORKS() { return TIFWORKS; }, get OSHA() { return OSHA; }, get ITA() { return ITA; }, get BLDG() { return BLDG; }, get LOBBY() { return LOBBY; }, get POL() { return POL; }, get SLOB() { return SLOB; }, get FEDC() { return FEDC; }, get ASB() { return ASB; }, get CERT() { return CERT; }, get TAX_KIND() { return TAX_KIND; }, get TAXEX() { return TAXEX; }, get CITYLAND() { return CITYLAND; }, get CITYSVC() { return CITYSVC; }, cityOrg, get PAY() { return PAY; }, get PARCELS() { return PARCELS; }, get DELINQ() { return DELINQ; }, get PERMITS() { return PERMITS; }, get ECHO() { return ECHO; }, get PPP() { return PPP; }, get USASP() { return USASP; }, get STG() { return STG; }, get STC() { return STC; }, get DTLA() { return DTLA; }, get IDB() { return IDB; }, get IPEA() { return IPEA; }, get NHV() { return NHV; }, get DCA() { return DCA; }, get EDG() { return EDG; }, get IHR() { return IHR; }, get IWC() { return IWC; }, get IRS() { return IRS; }, get IRS_W() { return IRS_W; }, get TRI() { return TRI; }, get WARN() { return WARN; }, get SR311() { return SR311; }, get SIR() { return SIR; }, get LM20() { return LM20; }, get VISA() { return VISA; }, get IDFPR() { return IDFPR; }, get COUNTY() { return COUNTY; }, get WHD() { return WHD; }, get CDG() { return CDG; }, isInactive: (r) => !!r._inactive, inactiveReason: (r) => (r._inactive ? (r._inactive.reason === 'merged' && r._inactive.dup_of ? 'Merged into ' + r._inactive.dup_of : reasonOf(r._inactive).label) : ''), contactsFor, contactHtml, CONTACT_FIELDS, get EDITOR() { return EDITOR; }, titleCaseName, addrOf, naics8, licensesOf, licenseIcon, markerLicenseGroup, NO_LICENSE_STYLE, LICENSE_GROUPS, LICENSE_GROUP_ORDER, industryOf, industryCase, loadData, markerTriSvg, recordHTML, unconfRing, unconfTag, ensureDetail, needsDetail, openPrintable, sectorOf, styleOf, colorOf, nameOf, idOf, titleCase, esc, clean,
     markerFillSvg, smallMarkerHtml, sectorSwatch, STATE_GROUPS, stateGroupOfType, stateIcon, sourcesOf, sourceSummary, sourceOf, sourceSwatch, SOURCE_STYLE, SOURCE_ORDER, setColorBy, get COLOR_BY() { return COLOR_BY; }, setIconBy, get ICON_BY() { return ICON_BY; }, ringShadow, directionsHref, getProvider, setProvider, PROVIDERS,
     SECTOR_STYLE, SECTOR_ORDER, SECTOR_CODE, sectorCode, sectorLabel, UNCLASSIFIED, isMobileView, showError };
 })();
