@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101s">
+<link rel="stylesheet" href="assets/style.css?v=20270101t">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101s"></script>
+<script src="assets/common.js?v=20270101t"></script>
 <script>
 (async function () {
   'use strict';
@@ -288,7 +288,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101s').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270101t').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1826,13 +1826,13 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     const inner = bar.firstElementChild;
     const size = () => { inner.style.width = (sc.scrollWidth - sc.clientWidth + bar.clientWidth) + 'px'; bar.scrollLeft = sc.scrollLeft; };
     size();
-    let lock = false;
-    sc.addEventListener('scroll', () => { if (lock) { lock = false; return; } lock = true; bar.scrollLeft = sc.scrollLeft; });
-    bar.addEventListener('scroll', () => { if (lock) { lock = false; return; } lock = true; sc.scrollLeft = bar.scrollLeft; });
+    // each follows the other (setting the position it already has starts no new scroll, so they can't echo)
+    sc.addEventListener('scroll', () => { if (Math.abs(bar.scrollLeft - sc.scrollLeft) > 0.5) bar.scrollLeft = sc.scrollLeft; });
+    bar.addEventListener('scroll', () => { if (Math.abs(sc.scrollLeft - bar.scrollLeft) > 0.5) sc.scrollLeft = bar.scrollLeft; });
     // the table's own sideways scrollbar is hidden, so a trackpad's sideways swipe (or shift + wheel) is passed on by hand
     sc.addEventListener('wheel', (e) => {
       const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
-      if (dx) { sc.scrollLeft += dx; e.preventDefault(); }
+      if (dx) { sc.scrollLeft += dx; bar.scrollLeft = sc.scrollLeft; e.preventDefault(); }
     }, { passive: false });
     // shown only while some of the table is in view in the popup
     if ('IntersectionObserver' in window && content) new IntersectionObserver((en) => { bar.style.visibility = en[0].isIntersecting ? '' : 'hidden'; }, { root: content, threshold: 0 }).observe(sc);
@@ -1844,6 +1844,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     if (!step || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault(); e.stopPropagation();
     sc.scrollLeft += step[0]; sc.scrollTop += step[1];   // (a jump: smooth scrolling is unreliable inside the popup)
+    const bar = sc.parentNode && sc.parentNode.querySelector('.www-hbar'); if (bar && !bar.hidden) bar.scrollLeft = sc.scrollLeft;
   }, true);
   // a small line chart of a series of [year, value] (null: no figure that year)
   function wwwSpark(pts, color) {
