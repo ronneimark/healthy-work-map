@@ -141,9 +141,12 @@ if ($action) {
       $y = (int) ($_POST['year'] ?? 0); $fn = rtrim(PORTAL_SOURCES[$src]['files'][0], '/'); $d = read_json($fn, []);
       if (!$y || !in_array($y, array_map('intval', $d['years'] ?? []), true)) throw new RuntimeException('That year is not on the map.');
       $bk = DATA_DIR . 'backup/portal/' . date('Ymd-His') . "-$src-removed-$y/"; mkdir($bk, 0755, true); copy(DATA_DIR . $fn, $bk . basename($fn));
-      foreach ($d['sites'] as $i => &$e) { unset($e['y'][$y], $e['y'][(string) $y]); if (!$e['y']) unset($d['sites'][$i]); }
-      unset($e);
-      $d['sites'] = array_values($d['sites']); $d['years'] = array_values(array_filter(array_map('intval', $d['years']), fn($x) => $x !== $y)); $d['updated'] = date('n/j/Y');
+      if (isset($d['reports'])) unset($d['reports'][$y], $d['reports'][(string) $y]);   // (a source kept one report a year: IDES's Where Workers Work)
+      else {
+        foreach ($d['sites'] as $i => &$e) { unset($e['y'][$y], $e['y'][(string) $y]); if (!$e['y']) unset($d['sites'][$i]); }
+        unset($e);
+        $d['sites'] = array_values($d['sites']);
+      } $d['years'] = array_values(array_filter(array_map('intval', $d['years']), fn($x) => $x !== $y)); $d['updated'] = date('n/j/Y');
       write_json(DATA_DIR . $fn, $d);
       log_activity($me['email'], "took $y of $T off the map"); $flash[] = "$y of $T taken off the map. The file before is saved in data/backup/portal/.";
     }
@@ -335,7 +338,7 @@ if ($rest) $SRC_GROUPS['Other sources'] = $rest;
       <span class="muted small">The server accepts files up to <?= h(ini_get('upload_max_filesize')) ?>.</span>
     </form>
     <?php if (!empty($S['pdfHead'])): ?><script src="../assets/pdf_to_csv.js?v=20261227n"></script><?php endif; ?>
-    <?php if (!empty($S['wwwPdf'])): ?><script src="../assets/www_pdf.js?v=20270101e"></script><?php endif; ?>
+    <?php if (!empty($S['wwwPdf'])): ?><script src="../assets/www_pdf.js?v=20270101g"></script><?php endif; ?>
     <?php if (!empty($S['years']) && !empty($yrs)): ?>
       <form method="post" class="row inline yrs-rm" data-confirm="Take this year off the map? The file before is kept in data/backup/portal/."><?= csrf_field() ?><input type="hidden" name="source" value="<?= h($k) ?>"><input type="hidden" name="action" value="remove_year">
         <label class="muted small">Take a year off the map: <select name="year"><?php foreach (array_reverse($yrs) as $y) echo '<option>' . $y . '</option>'; ?></select></label> <button class="btn">Take off</button></form>

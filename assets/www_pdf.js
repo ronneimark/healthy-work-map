@@ -2,54 +2,106 @@
  * as JSON, for the Data Updates card "Jobs and workplaces by ZIP code (IDES)". Two kinds of table are read:
  *   - Tables 9-16, UI-covered (private sector) employment in each Chicago district by ZIP code, in March of the report year:
  *     one column per ZIP code (after a TOTALS column), one row per industry sector; "A/" is a suppressed figure.
+ *   - Tables 25-32, the same jobs (all industries) in March of each of the past twenty years, one row a year.
  *   - Table 35, the number of UI-covered establishments in the City of Chicago by district and ZIP code, one column a year.
+ * Some years print these pages sideways: the text is read upright. 
  * Each row holds one figure per column, in order, so the figures are matched to columns by position. PDF.js (Mozilla) is
  * loaded from cdnjs only when a PDF is chosen. */
 (function () {
   'use strict';
   const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs';
   const WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs';
-  const zipKey = (s) => (/60610\s*&\s*(606)?54/.test(s) ? '60610,60654' : /O'?HARE/i.test(s) ? '60666' : s.replace(/\*$/, ''));
+  // a column or row label as a ZIP code key: O'Hare is 60666; ZIP codes reported together ("60610 & 54", "60606 & 60661") are
+  // joined with a comma; the report's footnote marks (* newly broken out, ** see the note) are dropped
+  const zipKey = (s) => {
+    s = s.replace(/\s*\*+$/, '').trim(); if (/O'?HARE/i.test(s)) return '60666';
+    const m = /^(\d{5})\s*&\s*(\d{2,5})$/.exec(s); return m ? m[1] + ',' + (m[2].length < 5 ? m[1].slice(0, 5 - m[2].length) + m[2] : m[2]) : s;
+  };
+  // where a table's columns stand: the places down the page its figures line up at (one cluster of x positions per column)
+  function columnsAt(rows, n) {
+    const xs = rows.flat().map((c) => c[0]).sort((a, b) => a - b); const C = [];
+    xs.forEach((x) => { const c = C[C.length - 1]; if (c && x - c[c.length - 1] <= 14) c.push(x); else C.push([x]); });
+    return C.length === n ? C.map((c) => c.reduce((a, x) => a + x, 0) / c.length) : null;
+  }
+  // a page's text as rows (top to bottom) of [x, text] cells (left to right), upright even where the page is printed sideways
   async function lines(doc, p) {
-    const tc = await (await doc.getPage(p)).getTextContent(); const R = [];
-    tc.items.forEach((it) => { const s = (it.str || '').trim(); if (!s) return; const y = it.transform[5]; const r = R.find((q) => Math.abs(q.y - y) <= 3);
-      if (r) r.c.push([it.transform[4], s]); else R.push({ y, c: [[it.transform[4], s]] }); });
-    return R.sort((a, b) => b.y - a.y).map((r) => r.c.sort((a, b) => a[0] - b[0]));
+    const pg = await doc.getPage(p), vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent(); const R = [];
+    tc.items.forEach((it) => { const s = (it.str || '').trim(); if (!s) return; const [x, y] = vp.convertToViewportPoint(it.transform[4], it.transform[5]);
+      const r = R.find((q) => Math.abs(q.y - y) <= 3); if (r) r.c.push([x, s]); else R.push({ y, c: [[x, s]] }); });
+    return R.sort((a, b) => a.y - b.y).map((r) => r.c.sort((a, b) => a[0] - b[0]));
+  }
+  // a table's column heads (the row with TOTALS): ZIP codes, a ZIP code printed in two pieces joined again
+  function heads(row) {
+    const h = row.map((c) => c[1]).filter((s) => !/INDUSTRY/.test(s)); const H = [];
+    for (let i = 0; i < h.length; i++) { let s = h[i]; if (/^\d{1,4}$/.test(s) && /^\d+$/.test(h[i + 1] || '') && (s + h[i + 1]).length === 5) { s += h[i + 1]; i++; } H.push(s === 'TOTALS' ? '_total' : zipKey(s)); }
+    return H;
+  }
+  // a row's figures, one per column: in order when every column has one; otherwise each figure goes to the column whose figure
+  // stands nearest it in a full row of the same table (a ZIP code IDES broke out recently is blank in the early years), the rest blank
+  function fit(cells, H, ref) {
+    if (cells.length === H.length) return cells.map((c) => c[1]);
+    if (!ref || cells.length > H.length) return null;
+    const out = H.map(() => undefined);
+    for (const c of cells) {
+      let j = 0; ref.forEach((x, k) => { if (Math.abs(x - c[0]) < Math.abs(ref[j] - c[0])) j = k; });
+      if (Math.abs(ref[j] - c[0]) > 25 || out[j] !== undefined) return null;
+      out[j] = c[1];
+    }
+    return out.map((v) => (v === undefined ? '-' : v));
   }
   async function readWww(file, status) {
     const pdfjs = await import(PDFJS); pdfjs.GlobalWorkerOptions.workerSrc = WORKER;
     const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
-    const emp = {}, est = {}, sectors = {}; let year = '', years = [], problems = [];
-    const num = (s) => (s === 'A/' || s === '-' ? null : +s.replace(/,/g, ''));
+    const emp = {}, est = {}, jobs = {}, sectors = {}; let year = '', estYears = [], jobYears = [], problems = [];
+    const num = (s) => (/^[\d,]+$/.test(s) ? +s.replace(/,/g, '') : null);
+    const isNum = (s) => /^[\d,]+$|^A\/$|^-$|^\*+$/.test(s);
     for (let p = 1; p <= doc.numPages; p++) {
       status(`Reading page ${p} of ${doc.numPages}…`);
-      const L = await lines(doc, p); const title = L.slice(0, 4).map((r) => r.map((c) => c[1]).join(' ')).join(' ');
-      if (/EMPLOYMENT IN .* BY ZIP CODE/i.test(title) && !/through/i.test(title)) {
-        const y = /March (\d{4})/.exec(title); if (y) year = y[1];
-        const hi = L.findIndex((r) => r.some((c) => /INDUSTRY/.test(c[1]))); if (hi < 0) continue;
-        const h = L[hi].filter((c) => !/INDUSTRY/.test(c[1])).map((c) => c[1]); const H = [];
-        for (let i = 0; i < h.length; i++) { let s = h[i]; if (/^\d{1,4}$/.test(s) && /^\d+$/.test(h[i + 1] || '') && (s + h[i + 1]).length === 5) { s += h[i + 1]; i++; } H.push(s === 'TOTALS' ? '_total' : zipKey(s)); }
-        for (let i = hi + 1; i < L.length; i++) {
-          const row = L[i], lab = row[0][1]; const m = /\(([\d-]+)\)\s*$/.exec(lab), all = /^ALL INDUSTRIES/.test(lab);
-          if (row[0][0] > 140 || (!m && !all)) continue;
-          const code = all ? 'all' : m[1]; if (!all) sectors[code] = lab.replace(/\s*\([\d-]+\)\s*$/, '');
-          const vals = row.slice(1).map((c) => c[1]).filter((s) => /^[\d,]+$|^A\/$/.test(s));
-          if (vals.length !== H.length) { problems.push(`page ${p}, ${code}`); continue; }
-          H.forEach((k, j) => { if (k !== '_total') (emp[k] = emp[k] || {})[code] = num(vals[j]); });
+      const L = await lines(doc, p); const title = L.slice(0, 5).map((r) => r.map((c) => c[1]).join(' ')).join(' ');
+      if (/EMPLOYMENT IN .* BY ZIP CODE/i.test(title)) {
+        const hi = L.findIndex((r) => r.some((c) => c[1] === 'TOTALS')); if (hi < 0) { problems.push(`page ${p}: no column heads`); continue; }
+        const H = heads(L[hi]), isNum2 = (c) => isNum(c[1]);
+        const body = L.slice(hi + 1).filter((r) => /^\d{4}p?$|\([\d-]+\)\s*$|^ALL INDUSTRIES/.test(r[0][1])).map((r) => r.slice(1).filter(isNum2));
+        const full = body.filter((c) => c.length === H.length).pop(), ref = columnsAt(body, H.length) || (full && full.map((c) => c[0]));
+        if (/through/i.test(title)) {   // Tables 25-32: every ZIP code's jobs in March of each of twenty years
+          for (let i = hi + 1; i < L.length; i++) {
+            const row = L[i], y = /^(\d{4})p?$/.exec(row[0][1]); if (!y) continue;
+            const cells = row.slice(1).filter(isNum2), vals = fit(cells, H, ref);
+            if (!vals) { problems.push(`page ${p}, ${y[1]}: ${cells.length} figures for ${H.length} columns`); continue; }
+            if (!jobYears.includes(y[1])) jobYears.push(y[1]);
+            H.forEach((k, j) => { if (k !== '_total') (jobs[k] = jobs[k] || {})[y[1]] = num(vals[j]); });
+          }
+        } else {   // Tables 9-16: jobs by industry in March of the report's year
+          const y = /March (\d{4})/.exec(title); if (y) year = y[1];
+          for (let i = hi + 1; i < L.length; i++) {
+            const row = L[i], lab = row[0][1]; const m = /\(([\d-]+)\)\s*$/.exec(lab), all = /^ALL INDUSTRIES/.test(lab);
+            if (!m && !all) continue;
+            const code = all ? 'all' : m[1]; if (!all) sectors[code] = lab.replace(/\s*\([\d-]+\)\s*$/, '');
+            const cells = row.slice(1).filter(isNum2), vals = fit(cells, H, ref);
+            if (!vals) { problems.push(`page ${p}, ${code}: ${cells.length} figures for ${H.length} columns`); continue; }
+            H.forEach((k, j) => { if (k !== '_total') (emp[k] = emp[k] || {})[code] = num(vals[j]); });
+          }
         }
-      } else if (/NUMBER OF UI COVERED ESTABLISHMENTS IN THE CITY OF CHICAGO/i.test(title)) {
+      } else if (/NUMBER OF UI COVERED ESTABLISHMENTS IN THE CITY OF CHICAGO/i.test(title)) {   // Table 35
+        const rows = [];
         L.forEach((row) => {
           const t = row.map((c) => c[1]);
-          if (/GEOGRAPHIC DISTRICT/.test(t[0])) { years = t.slice(1).map((s) => s.replace(/p$/, '')); return; }
-          let lab = t[0]; if (/^60$/.test(lab) && /^\d{3}$/.test(t[1] || '')) { lab = '60' + t[1]; t.splice(1, 1); }
-          if (!/^60\d{3}\*?$|60610\s*&|O'?HARE/i.test(lab)) return;
-          const vals = t.slice(1).filter((s) => /^[\d,]+$|^-$/.test(s)).map(num);
-          if (years.length && vals.length === years.length) est[zipKey(lab)] = vals;
+          if (/GEOGRAPHIC DISTRICT/.test(t[0])) { estYears = t.slice(1).map((s) => s.replace(/p$/, '')).filter((s) => /^\d{4}$/.test(s)); return; }
+          let lab = t[0], cells = row.slice(1); if (/^60$/.test(lab) && /^\d{3}$/.test(t[1] || '')) { lab = '60' + t[1]; cells = row.slice(2); }
+          if (!/^60\d{3}\b|O'?HARE/i.test(lab)) return;
+          rows.push([lab, cells.filter((c) => isNum(c[1]))]);
+        });
+        const ref = columnsAt(rows.map((r) => r[1]), estYears.length);
+        rows.forEach(([lab, cells]) => {
+          if (!cells.some((c) => /\d/.test(c[1]))) return;   // (a ZIP code no longer in use, with no figures)
+          const vals = fit(cells, estYears, ref);
+          if (vals) est[zipKey(lab)] = vals.map(num); else problems.push(`Table 35, ${lab}: ${cells.length} figures for ${estYears.length} years`);
         });
       }
     }
-    if (!Object.keys(emp).length) throw new Error('No ZIP code employment tables (Tables 9-16) were found: this may not be the Where Workers Work report.');
-    return { source: 'Illinois Department of Employment Security, Where Workers Work (' + file.name + ')', year, years, sectors, emp, est, problems };
+    if (!Object.keys(emp).length && !Object.keys(jobs).length) throw new Error('No ZIP code employment tables were found: this may not be the Where Workers Work report.');
+    jobYears.sort();
+    return { source: 'Illinois Department of Employment Security, Where Workers Work (' + file.name + ')', year: year || jobYears[jobYears.length - 1] || '', sectors, emp, est, estYears, jobs, jobYears, problems };
   }
   document.querySelectorAll('form[data-www-pdf]').forEach((form) => {
     const input = form.querySelector('input[type=file]'), btn = form.querySelector('button');

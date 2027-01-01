@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101f">
+<link rel="stylesheet" href="assets/style.css?v=20270101g">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -192,7 +192,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101f"></script>
+<script src="assets/common.js?v=20270101g"></script>
 <script>
 (async function () {
   'use strict';
@@ -287,7 +287,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101f').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270101g').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1740,53 +1740,111 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     idfprLayer.addTo(map);
   }
   /* ---- Jobs and workplaces by ZIP code (IDES's Where Workers Work, data/ideswww.json): a layer of its own, loaded only when
-     chosen. Circles sized by the ZIP code's private-sector jobs, at the middle of the places on the map in it; the popup sets
-     IDES's jobs and establishments by industry beside the places on this map and the employees they are known to have. ---- */
-  document.addEventListener('change', (e) => { if (e.target.id === 'chk-ideswww') showWww(e.target.checked); });
-  var wwwLayer = null, wwwData = null;
+     chosen. One report is kept for each year uploaded; each gives jobs by industry for its year and, for every ZIP code, total
+     jobs and workplaces in each of the twenty years before it. A year can be chosen: circles are sized by that year's
+     private-sector jobs (the same scale for every year), at the middle of the places on the map in the ZIP code. Where reports
+     differ on a past year, the newest report's (revised) figure is used. The popup sets the chosen year's jobs by industry, when
+     that year's report is on the map, beside the places on this map, with the trend over the years. ---- */
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'chk-ideswww') showWww(e.target.checked);
+    if (e.target.id === 'www-year') { wwwYear = e.target.value; drawWww(); }
+  });
+  var wwwLayer = null, wwwData = null, wwwKey = null, wwwYear = '', wwwZip = null;
+  function wwwReports() {   // the reports, newest first (a file of one report from before years were kept, too)
+    const d = wwwData || {}; const R = d.reports || (d.emp ? { [d.year || '']: Object.assign({ estYears: d.years || [], jobs: {}, jobYears: [] }, d) } : {});
+    return Object.keys(R).sort().reverse().map((y) => R[y]);
+  }
+  function wwwJobs(z, y) { for (const r of wwwReports()) { const v = r.jobs && r.jobs[z] && r.jobs[z][y]; if (v != null) return v; if (String(r.year) === String(y) && r.emp && r.emp[z] && r.emp[z].all != null) return r.emp[z].all; } return null; }
+  function wwwEst(z, y) { for (const r of wwwReports()) { const i = (r.estYears || []).indexOf(String(y)); if (i >= 0 && r.est && r.est[z] && r.est[z][i] != null) return r.est[z][i]; } return null; }
+  function wwwAllYears() { const Y = new Set(); wwwReports().forEach((r) => { (r.jobYears || []).forEach((y) => Y.add(String(y))); if (r.year) Y.add(String(r.year)); }); return [...Y].sort(); }
   async function showWww(on) {
-    if (!on) { if (wwwLayer) map.removeLayer(wwwLayer); return; }
+    if (!on) { if (wwwLayer) map.removeLayer(wwwLayer); if (wwwKey) wwwKey.remove(); return; }
     if (!wwwData) {
       try { wwwData = await GL.fetchRetry('admin/data.php?f=ideswww', { credentials: 'same-origin' }).then((r) => r.json()); } catch (e) { wwwData = null; }
-      if (!wwwData || !wwwData.emp) { alertIdfpr('The jobs by ZIP code are not on the map yet. An administrator can add them from Data Updates (Jobs and workplaces by ZIP code).'); const c = $('chk-ideswww'); if (c) c.checked = false; wwwData = null; return; }
+      if (!wwwData || !wwwReports().length) { alertIdfpr('The jobs by ZIP code are not on the map yet. An administrator can add them from Data Updates (Jobs and workplaces by ZIP code).'); const c = $('chk-ideswww'); if (c) c.checked = false; wwwData = null; return; }
+      wwwYear = String(wwwReports()[0].year || wwwAllYears().pop());
     }
-    if (!wwwLayer) {
-      if (!map.getPane('wwwPane')) map.createPane('wwwPane').style.zIndex = 445;
-      if (!map.getPane('idfprLabels')) { const lp = map.createPane('idfprLabels'); lp.style.zIndex = 640; lp.style.pointerEvents = 'none'; }
-      // the places on the map in each ZIP code (a group such as "60610,60654" takes the places of each): where to draw its circle, and what the map knows of it
-      const byZip = {};
-      data.forEach((r) => { const z = GL.clean(r['ZIP CODE']).slice(0, 5); if (!z) return; (byZip[z] = byZip[z] || []).push(r); });
-      wwwLayer = L.layerGroup();
-      const max = Math.max(1, ...Object.values(wwwData.emp).map((e) => e.all || 0));
-      Object.entries(wwwData.emp).forEach(([key, e]) => {
+    if (!map.getPane('wwwPane')) map.createPane('wwwPane').style.zIndex = 445;
+    if (!map.getPane('idfprLabels')) { const lp = map.createPane('idfprLabels'); lp.style.zIndex = 640; lp.style.pointerEvents = 'none'; }
+    if (!wwwZip) {   // each ZIP code key's places on the map, and where its circle goes (a group such as "60610,60654" takes the places of each)
+      const byZip = {}; data.forEach((r) => { const z = GL.clean(r['ZIP CODE']).slice(0, 5); if (z) (byZip[z] = byZip[z] || []).push(r); });
+      const keys = new Set(); wwwReports().forEach((r) => { Object.keys(r.emp || {}).forEach((k) => keys.add(k)); Object.keys(r.jobs || {}).forEach((k) => keys.add(k)); });
+      wwwZip = {};
+      keys.forEach((key) => {
         const rows = key.split(',').flatMap((z) => byZip[z] || []), pts = rows.filter((r) => +r.LATITUDE && +r.LONGITUDE);
         if (pts.length < 3) return;   // (a ZIP code outside the map's areas)
-        const lat = pts.map((r) => +r.LATITUDE).sort((a, b) => a - b)[pts.length >> 1], lng = pts.map((r) => +r.LONGITUDE).sort((a, b) => a - b)[pts.length >> 1];
-        const m = L.circleMarker([lat, lng], { pane: 'wwwPane', radius: 10 + 24 * Math.sqrt((e.all || 0) / max), color: '#1f5f8b', weight: 2, fillColor: '#4a90c2', fillOpacity: 0.3 });
-        m.bindTooltip(`${key.replace(',', ' and ')}: ${(e.all || 0).toLocaleString()} private-sector jobs (IDES, March ${GL.esc(wwwData.year || '')})`, { direction: 'top' });
-        m.bindPopup(() => wwwPopup(key, e, rows), popupSizeOptions());
-        wwwLayer.addLayer(m);
-        wwwLayer.addLayer(L.marker([lat, lng], { pane: 'idfprLabels', interactive: false, keyboard: false,
-          icon: L.divIcon({ className: 'idfpr-zip-label www-zip-label', iconSize: [key.length > 5 ? 96 : 48, 18], iconAnchor: [key.length > 5 ? 48 : 24, 9], html: GL.esc(key.replace(',', ' & ')) }) }));
+        const mid = (f) => pts.map(f).sort((a, b) => a - b)[pts.length >> 1];
+        wwwZip[key] = { rows, at: [mid((r) => +r.LATITUDE), mid((r) => +r.LONGITUDE)] };
       });
     }
+    if (!wwwKey) {
+      const Key = L.Control.extend({ options: { position: 'bottomleft' }, onAdd() { const d = L.DomUtil.create('div', 'cl-key www-key');
+        const yrs = wwwAllYears().reverse(), rep = new Set(wwwReports().map((r) => String(r.year)));
+        d.innerHTML = `<b>Jobs by ZIP code</b> <label>in March <select id="www-year" aria-label="Year">${yrs.map((y) => `<option value="${y}"${y === wwwYear ? ' selected' : ''}>${y}${rep.has(y) ? '' : ' (totals only)'}</option>`).join('')}</select></label>
+          <span class="muted">Circles sized by private-sector jobs (IDES). Years marked “totals only” have no industry detail until that year’s report is uploaded.</span>`;
+        L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; } });
+      wwwKey = new Key();
+    }
+    wwwKey.addTo(map); drawWww();
+  }
+  function drawWww() {
+    if (wwwLayer) map.removeLayer(wwwLayer);
+    wwwLayer = L.layerGroup(); const Y = wwwAllYears();
+    const max = Math.max(1, ...Object.keys(wwwZip).flatMap((k) => Y.map((y) => wwwJobs(k, y) || 0)));   // (one scale for every year)
+    Object.entries(wwwZip).forEach(([key, z]) => {
+      const n = wwwJobs(key, wwwYear); if (n == null) return;
+      const m = L.circleMarker(z.at, { pane: 'wwwPane', radius: 8 + 26 * Math.sqrt(n / max), color: '#1f5f8b', weight: 2, fillColor: '#4a90c2', fillOpacity: 0.3 });
+      m.bindTooltip(`${key.replace(',', ' and ')}: ${n.toLocaleString()} private-sector jobs in March ${GL.esc(wwwYear)} (IDES)`, { direction: 'top' });
+      m.bindPopup(() => wwwPopup(key, z.rows), popupSizeOptions());
+      wwwLayer.addLayer(m);
+      wwwLayer.addLayer(L.marker(z.at, { pane: 'idfprLabels', interactive: false, keyboard: false,
+        icon: L.divIcon({ className: 'idfpr-zip-label www-zip-label', iconSize: [key.length > 5 ? 96 : 48, 18], iconAnchor: [key.length > 5 ? 48 : 24, 9], html: GL.esc(key.replace(',', ' & ')) }) }));
+    });
     wwwLayer.addTo(map);
   }
-  function wwwPopup(key, e, rows) {
+  // a small line chart of a series of [year, value] (null: no figure that year)
+  function wwwSpark(pts, color) {
+    const P = pts.filter((p) => p[1] != null); if (P.length < 2) return '';
+    const W = 300, H = 56, lo = Math.min(...P.map((p) => p[1])), hi = Math.max(...P.map((p) => p[1])), y0 = +pts[0][0], y1 = +pts[pts.length - 1][0];
+    const X = (y) => 4 + (W - 8) * (y1 === y0 ? 0 : (y - y0) / (y1 - y0)), Yp = (v) => H - 14 - (H - 22) * (hi === lo ? 0.5 : (v - lo) / (hi - lo));
+    const d = P.map((p, i) => (i ? 'L' : 'M') + X(+p[0]).toFixed(1) + ',' + Yp(p[1]).toFixed(1)).join('');
+    const last = P[P.length - 1], first = P[0];
+    return `<svg class="www-spark" viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="${GL.esc(first[0] + ': ' + first[1].toLocaleString() + '; ' + last[0] + ': ' + last[1].toLocaleString())}">
+      <path d="${d}" fill="none" stroke="${color}" stroke-width="2"/><circle cx="${X(+last[0])}" cy="${Yp(last[1])}" r="3" fill="${color}"/>
+      <text x="4" y="${H - 2}" font-size="10" fill="#666">${GL.esc(first[0])}</text><text x="${W - 4}" y="${H - 2}" font-size="10" fill="#666" text-anchor="end">${GL.esc(last[0])}</text>
+      <text x="${W - 4}" y="10" font-size="10" fill="#666" text-anchor="end">high ${hi.toLocaleString()}</text><text x="4" y="10" font-size="10" fill="#666">low ${lo.toLocaleString()}</text></svg>`;
+  }
+  function wwwPopup(key, rows) {
     const n = (v) => (v == null ? '<span class="muted" title="Not published by IDES, to keep employers\' figures confidential">withheld</span>' : v.toLocaleString());
-    const live = rows.filter((r) => !GL.isInactive(r));
+    const reps = wwwReports(), rep = reps.find((r) => String(r.year) === wwwYear), e = rep && rep.emp && rep.emp[key], newest = String(reps[0].year);
+    const Y = wwwAllYears(), jobs = wwwJobs(key, wwwYear), est = wwwEst(key, wwwYear);
+    const jSeries = Y.map((y) => [y, wwwJobs(key, y)]), eSeries = Y.map((y) => [y, wwwEst(key, y)]);
+    const firstJ = jSeries.find((p) => p[1] != null), firstE = eSeries.find((p) => p[1] != null);
+    const chg = (a, b) => (a == null || b == null || a[0] === wwwYear ? '' : ` (${b >= a[1] ? 'up' : 'down'} ${Math.abs(Math.round(100 * (b - a[1]) / (a[1] || 1)))}% from ${a[1].toLocaleString()} in ${GL.esc(a[0])})`);
+    // the places on the map (as they are now): compared only with the newest year
+    const live = rows.filter((r) => !GL.isInactive(r)), now = wwwYear === newest;
     const sec = (r) => { const c = String(GL.clean(r['NAICS CODE'])).slice(0, 2); return /^3[1-3]$/.test(c) ? '31-33' : /^4[45]$/.test(c) ? '44-45' : /^4[89]$/.test(c) ? '48-49' : c; };
     const mine = {}; live.forEach((r) => { const s = sec(r) || '?', k = GL.empCount(r); const o = (mine[s] = mine[s] || [0, 0, 0]); o[0]++; if (k != null) { o[1]++; o[2] += k; } });
     const all = live.reduce((a, r) => { const k = GL.empCount(r); if (k != null) { a[0]++; a[1] += k; } return a; }, [0, 0]);
-    const codes = Object.keys(e).filter((k) => k !== 'all').sort((a, b) => (e[b] || 0) - (e[a] || 0));
-    const est = (wwwData.est || {})[key], yrs = wwwData.years || [], last = est ? est[est.length - 1] : null, first = est ? est.find((v) => v != null) : null, firstY = est ? yrs[est.findIndex((v) => v != null)] : '';
-    return `<div class="idfpr-pop www-pop"><div class="idfpr-pop-head"><h3 style="margin:0 0 4px">ZIP code ${GL.esc(key.replace(',', ' and '))}</h3>
-      <div class="muted" style="font-size:12px">Private-sector jobs covered by unemployment insurance, March ${GL.esc(wwwData.year || '')}, from the Illinois Department of Employment Security's <a href="https://ides.illinois.gov/resources/labor-market-information/where-workers-work.html" target="_blank" rel="noopener">Where Workers Work ↗</a>. IDES publishes only these totals; its records of each employer are confidential by law.</div></div>
-      <p style="margin:8px 0"><b>${n(e.all)}</b> jobs at ${last != null ? `<b>${last.toLocaleString()}</b> workplaces (establishments) in ${GL.esc(yrs[yrs.length - 1] || '')}${first != null && firstY !== yrs[yrs.length - 1] ? `, ${last >= first ? 'up' : 'down'} from ${first.toLocaleString()} in ${GL.esc(firstY)}` : ''}` : 'its workplaces'}.
-      The map has <b>${live.length.toLocaleString()}</b> active places here; ${all[0] ? `${all[0].toLocaleString()} of them have a public employee count or estimate, <b>${all[1].toLocaleString()}</b> people in all${e.all ? ` (${Math.round(100 * all[1] / e.all)}% of IDES's jobs)` : ''}` : 'none of them has a public employee count'}.</p>
-      <table class="idfpr-t www-t"><thead><tr><th scope="col">Industry (NAICS sector)</th><th scope="col">Jobs (IDES)</th><th scope="col">Places on the map</th><th scope="col">Employees known on the map</th></tr></thead><tbody>` +
-      codes.map((c) => { const m = mine[c] || [0, 0, 0]; return `<tr><td>${GL.esc((wwwData.sectors || {})[c] || c)} <span class="muted">(${GL.esc(c)})</span></td><td>${n(e[c])}</td><td>${m[0] ? m[0].toLocaleString() : ''}</td><td>${m[1] ? `${m[2].toLocaleString()} <span class="muted">(${m[1].toLocaleString()} place${m[1] === 1 ? '' : 's'})</span>` : ''}</td></tr>`; }).join('') +
-      `</tbody></table><div class="muted" style="font-size:12px;margin-top:6px">Places without an industry code are not in the table. Employee counts on the map come from OSHA injury reports and the team, and estimates from State incentive reports, Paycheck Protection Program loans and motor carrier registrations; government jobs are not in IDES's figures.</div></div>`;
+    // jobs by industry in each year whose report is on the map (columns, oldest to newest)
+    const indReps = reps.filter((r) => r.emp && r.emp[key]).reverse();
+    const sectors = Object.assign({}, ...reps.map((r) => r.sectors || {}));
+    const codes = [...new Set(indReps.flatMap((r) => Object.keys(r.emp[key]).filter((k) => k !== 'all')))]
+      .sort((a, b) => ((e && e[b]) || 0) - ((e && e[a]) || 0) || a.localeCompare(b));
+    const cell = (r, c) => `<td${String(r.year) === wwwYear ? ' class="www-sel"' : ''}>${n(r.emp[key][c])}</td>`;
+    return `<div class="idfpr-pop www-pop"><div class="idfpr-pop-head"><h3 style="margin:0 0 4px">ZIP code ${GL.esc(key.replace(',', ' and '))}, March ${GL.esc(wwwYear)}</h3>
+      <div class="muted" style="font-size:12px">Private-sector jobs covered by unemployment insurance, from the Illinois Department of Employment Security's <a href="https://ides.illinois.gov/resources/labor-market-information/where-workers-work.html" target="_blank" rel="noopener">Where Workers Work ↗</a>. IDES publishes only these totals; its records of each employer are confidential by law. Past years are as revised in the newest report on the map (${GL.esc(newest)}).</div></div>
+      <p style="margin:8px 0"><b>${n(jobs)}</b> jobs${chg(firstJ, jobs)}${est != null ? `, at <b>${est.toLocaleString()}</b> workplaces (establishments)${chg(firstE, est)}` : ''}.</p>
+      ${wwwSpark(jSeries, '#1f5f8b') ? `<div class="www-trend"><div class="omb-sub">Jobs, March of each year</div>${wwwSpark(jSeries, '#1f5f8b')}</div>` : ''}
+      ${wwwSpark(eSeries, '#8a5a00') ? `<div class="www-trend"><div class="omb-sub">Workplaces, each year</div>${wwwSpark(eSeries, '#8a5a00')}</div>` : ''}
+      ${now ? `<p style="margin:8px 0">The map has <b>${live.length.toLocaleString()}</b> active places here; ${all[0] ? `${all[0].toLocaleString()} of them have a public employee count or estimate, <b>${all[1].toLocaleString()}</b> people in all${jobs ? ` (${Math.round(100 * all[1] / jobs)}% of IDES's jobs)` : ''}` : 'none of them has a public employee count'}.</p>` : ''}
+      ${indReps.length ? `<div class="omb-sub" style="margin-top:8px">Jobs by industry${indReps.length > 1 ? ', in each year whose report is on the map' : ''}</div>
+      <table class="idfpr-t www-t"><thead><tr><th scope="col">Industry (NAICS sector)</th>${indReps.map((r) => `<th scope="col"${String(r.year) === wwwYear ? ' class="www-sel"' : ''}>${GL.esc(r.year)}</th>`).join('')}${now ? '<th scope="col">Places on the map</th><th scope="col">Employees known on the map</th>' : ''}</tr></thead><tbody>
+      <tr class="www-all"><td>All industries</td>${indReps.map((r) => cell(r, 'all')).join('')}${now ? `<td>${live.length.toLocaleString()}</td><td>${all[1] ? all[1].toLocaleString() : ''}</td>` : ''}</tr>` +
+      codes.map((c) => { const m = mine[c] || [0, 0, 0]; return `<tr><td>${GL.esc(sectors[c] || c)} <span class="muted">(${GL.esc(c)})</span></td>${indReps.map((r) => cell(r, c)).join('')}${now ? `<td>${m[0] ? m[0].toLocaleString() : ''}</td><td>${m[1] ? `${m[2].toLocaleString()} <span class="muted">(${m[1].toLocaleString()} place${m[1] === 1 ? '' : 's'})</span>` : ''}</td>` : ''}</tr>`; }).join('') +
+      `</tbody></table>` : ''}
+      ${!e ? `<p class="muted" style="font-size:12px">${rep ? `IDES's ${GL.esc(wwwYear)} report has this ZIP code's industry table as a picture that could not be read, so only its total is shown for ${GL.esc(wwwYear)}.` : `No industry detail for ${GL.esc(wwwYear)}: only the totals, from a later report. An administrator can upload the ${GL.esc(wwwYear)} report on Data Updates.`}</p>` : ''}
+      <div class="muted" style="font-size:12px;margin-top:6px">${now ? 'Places without an industry code are not in the industry rows. Employee counts on the map come from OSHA injury reports and the team, and estimates from State incentive reports, Paycheck Protection Program loans and motor carrier registrations. ' : ''}Government jobs are not in IDES's figures.</div></div>`;
   }
   /* ---- City-owned land (data/cityland_parcels.json): the parcels the City owns or leases now, a layer of its own apart from
      the places and the directory, loaded only when chosen. Teal: owned; amber: leased; an orange ring: open for sale

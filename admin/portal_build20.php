@@ -100,34 +100,61 @@ function portal_build_fmcsa(&$log) {
 
 /* ---------------- Jobs and workplaces by ZIP code (IDES, Where Workers Work) ----------------
  * IDES's yearly Where Workers Work report (a PDF), read in the browser by assets/www_pdf.js: private-sector jobs covered by
- * unemployment insurance in each Chicago ZIP code by industry sector in March of the report year (Tables 9-16), and the
- * number of covered establishments in each ZIP code from 2006 on (Table 35). IDES publishes only these totals: employer
- * records are confidential under the Unemployment Insurance Act (820 ILCS 405/1900). Several ZIP codes are reported
- * together ("60610,60654"); O'Hare is 60666. data/ideswww.json: {source, updated, year, years, sectors, emp: {zip: {all,
- * sector code: jobs or null (suppressed)}}, est: {zip: [count per year]}} */
+ * unemployment insurance in each Chicago ZIP code by industry sector in March of the report year (Tables 9-16), the same jobs
+ * (all industries) in each of the past twenty years (Tables 25-32), and the number of covered establishments in each ZIP code
+ * over twenty years (Table 35). IDES publishes only these totals: employer records are confidential under the Unemployment
+ * Insurance Act (820 ILCS 405/1900). ZIP codes reported together are keyed "60610,60654"; O'Hare is 60666.
+ * Every report uploaded is kept whole, one per year (an upload replaces only its own year), since later reports revise the
+ * figures of earlier years. data/ideswww.json: {source, updated, years: [report years], reports: {year: {year, file, updated,
+ * sectors, emp: {zip: {all, sector code: jobs or null (withheld)}}, est: {zip: [count per estYears]}, estYears, jobs: {zip:
+ * {year: jobs}}, jobYears, problems}}} */
+function ideswww_reports($d) {   // the reports in a file, an earlier one-report file included
+  if (!is_array($d)) return [];
+  if (isset($d['reports']) && is_array($d['reports'])) return $d['reports'];
+  if (!empty($d['emp']) && !empty($d['year'])) return [(string) $d['year'] => ['year' => (string) $d['year'], 'file' => '', 'updated' => $d['updated'] ?? '', 'sectors' => $d['sectors'] ?? [],
+    'emp' => $d['emp'], 'est' => $d['est'] ?? [], 'estYears' => $d['years'] ?? [], 'jobs' => new stdClass(), 'jobYears' => [], 'problems' => []]];
+  return [];
+}
 function portal_build_ideswww(&$log, $file = null) {
   if (!$file || !is_file($file)) throw new RuntimeException('Choose the Where Workers Work report (the PDF from IDES) to upload.');
   $raw = (string) file_get_contents($file);
   if (str_starts_with($raw, '%PDF-')) throw new RuntimeException('The PDF reached the server as it is: this page reads it in your browser first. Reload the page and choose the PDF again.');
   $d = json_decode($raw, true);
-  if (!is_array($d) || empty($d['emp']) || !is_array($d['emp'])) throw new RuntimeException('The file has no ZIP code employment tables in it.');
-  $emp = []; $est = []; $jobs = 0;
-  foreach ($d['emp'] as $z => $row) {
-    if (!preg_match('/^60\d{3}(,60\d{3})*$/', (string) $z) || !is_array($row)) continue;
-    $o = []; foreach ($row as $k => $v) if (preg_match('/^(all|\d\d(-\d\d)?)$/', (string) $k)) $o[$k] = is_numeric($v) ? (int) $v : null;
-    if (!isset($o['all'])) continue;
-    $emp[$z] = $o; $jobs += $o['all'];
+  if (!is_array($d) || (empty($d['emp']) && empty($d['jobs']))) throw new RuntimeException('The file has no ZIP code employment tables in it.');
+  $zipOk = fn($z) => preg_match('/^60\d{3}(,60\d{3})*$/', (string) $z);
+  $yr = fn($y) => preg_match('/^(19|20)\d\d$/', (string) $y);
+  $n = fn($x) => is_numeric($x) ? (int) $x : null;
+  $emp = []; $jobsAll = 0;
+  foreach ((array) ($d['emp'] ?? []) as $z => $row) {
+    if (!$zipOk($z) || !is_array($row)) continue;
+    $o = []; foreach ($row as $k => $v) if (preg_match('/^(all|\d\d(-\d\d)?)$/', (string) $k)) $o[$k] = $n($v);
+    if (!array_key_exists('all', $o)) continue;
+    $emp[$z] = $o; $jobsAll += (int) $o['all'];
   }
-  foreach ((array) ($d['est'] ?? []) as $z => $v) if (preg_match('/^60\d{3}(,60\d{3})*$/', (string) $z) && is_array($v)) $est[$z] = array_map(fn($x) => is_numeric($x) ? (int) $x : null, array_values($v));
-  if (count($emp) < 20) throw new RuntimeException('Only ' . count($emp) . ' ZIP codes were read from the report, fewer than expected: it may not be the Where Workers Work report, or its layout has changed.');
-  $year = preg_match('/^\d{4}$/', (string) ($d['year'] ?? '')) ? $d['year'] : '';
-  $years = array_values(array_filter(array_map('strval', (array) ($d['years'] ?? [])), fn($y) => preg_match('/^\d{4}$/', $y)));
+  $estYears = array_values(array_filter(array_map('strval', (array) ($d['estYears'] ?? [])), $yr));
+  $est = []; foreach ((array) ($d['est'] ?? []) as $z => $v) if ($zipOk($z) && is_array($v) && count($v) === count($estYears)) $est[$z] = array_map($n, array_values($v));
+  $jobYears = array_values(array_filter(array_map('strval', (array) ($d['jobYears'] ?? [])), $yr));
+  $jobs = []; foreach ((array) ($d['jobs'] ?? []) as $z => $v) if ($zipOk($z) && is_array($v)) { $o = []; foreach ($v as $y => $x) if ($yr($y)) $o[(string) $y] = $n($x); if ($o) $jobs[$z] = $o; }
+  $year = $yr($d['year'] ?? '') ? (string) $d['year'] : (string) (end($jobYears) ?: '');
+  if (!$year) throw new RuntimeException('The report\'s year could not be read.');
+  if (count($emp) + count($jobs) < 20) throw new RuntimeException('Only ' . max(count($emp), count($jobs)) . ' ZIP codes were read from the report, fewer than expected: it may not be the Where Workers Work report, or its layout has changed.');
   $sectors = []; foreach ((array) ($d['sectors'] ?? []) as $k => $v) if (preg_match('/^\d\d(-\d\d)?$/', (string) $k)) $sectors[$k] = portal_ws($v, 80);
-  portal_stage_file('ideswww', 'ideswww.json', ['source' => 'Illinois Department of Employment Security, Where Workers Work', 'updated' => date('n/j/Y'), 'year' => $year, 'years' => $years,
-    'sectors' => $sectors ?: new stdClass(), 'emp' => $emp, 'est' => $est ?: new stdClass()]);
-  foreach ((array) ($d['problems'] ?? []) as $p) $log[] = 'A row that could not be read: ' . portal_ws($p, 80);
-  $cur = read_json('ideswww.json', []);
-  return ['lines' => [number_format(count($emp)) . ' Chicago ZIP codes (or groups of them) with private-sector jobs by industry, March ' . ($year ?: '?') . ': ' . number_format($jobs) . ' jobs in all',
-    number_format(count($est)) . ' ZIP codes with establishment counts' . ($years ? ' for ' . reset($years) . '–' . end($years) : ''),
-    !empty($cur['year']) ? 'Replaces the ' . $cur['year'] . ' report now on the map' : 'The first IDES report on the map']];
+  $problems = array_map(fn($p) => portal_ws($p, 100), array_slice((array) ($d['problems'] ?? []), 0, 200));
+
+  $cur = read_json('ideswww.json', []); $reports = ideswww_reports($cur); $had = isset($reports[$year]);
+  $reports[$year] = ['year' => $year, 'file' => portal_ws($d['source'] ?? '', 160), 'updated' => date('n/j/Y'), 'sectors' => $sectors ?: new stdClass(), 'emp' => $emp ?: new stdClass(),
+    'est' => $est ?: new stdClass(), 'estYears' => $estYears, 'jobs' => $jobs ?: new stdClass(), 'jobYears' => $jobYears, 'problems' => $problems];
+  krsort($reports, SORT_STRING);
+  portal_stage_file('ideswww', 'ideswww.json', ['source' => 'Illinois Department of Employment Security, Where Workers Work', 'updated' => date('n/j/Y'),
+    'years' => array_map('intval', array_keys($reports)), 'reports' => $reports]);
+
+  foreach ($problems as $p) $log[] = 'Not read: ' . $p;
+  $noInd = array_values(array_filter(array_keys($jobs), fn($z) => !isset($emp[$z]) && isset($jobs[$z][$year]) && $jobs[$z][$year] !== null));
+  $lines = ['The ' . $year . ' report: ' . number_format(count($emp)) . ' Chicago ZIP codes (or groups of them) with private-sector jobs by industry in March ' . $year . ($emp ? ', ' . number_format($jobsAll) . ' jobs in all' : '')];
+  if ($jobYears) $lines[] = number_format(count($jobs)) . ' ZIP codes with jobs in each year, ' . reset($jobYears) . '–' . end($jobYears);
+  if ($estYears) $lines[] = number_format(count($est)) . ' ZIP codes with the number of workplaces in each year, ' . reset($estYears) . '–' . end($estYears);
+  if ($noInd) $lines[] = 'No industry detail for ' . count($noInd) . ' ZIP codes, whose tables in this report could not be read (their pages hold no text, perhaps a picture of the table): ' . implode(', ', $noInd) . '. Their total jobs are still on the map, from the twenty-year tables.';
+  if ($problems) $lines[] = count($problems) . ' rows could not be read (listed in Details); they are left out';
+  $lines[] = ($had ? 'Replaces the ' . $year . ' report now on the map' : 'Adds ' . $year . ' to the map') . '; reports on the map after this: ' . implode(', ', array_keys($reports));
+  return ['lines' => $lines];
 }
