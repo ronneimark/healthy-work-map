@@ -402,6 +402,7 @@ function verify_confirmed_elsewhere(array $names) {
   $nl = read_json('nlrb.json', []);
   foreach ($nl['establishments'] ?? [] as $g) foreach ((array) ($g['cases'] ?? []) as $c) { $p = $nl['petitions'][$c] ?? null; if ($p) $named($g, $p['employer'] ?? '', $iso($p['filed'] ?? ''), 'NLRB petition'); }
   foreach (read_json('echo.json', [])['sites'] ?? [] as $g) { $d = (array) ($g['d'] ?? []); $named($g, $g['name'] ?? '', max(array_map($iso, [$d['lastInsp'] ?? '', $d['lastInf'] ?? '', $d['lastForm'] ?? '', $d['lastPen'] ?? ''])), 'EPA facility compliance (ECHO)'); }
+  foreach (read_json('fmcsa.json', [])['sites'] ?? [] as $g) { $d = (array) ($g['d'] ?? []); foreach (array_filter([$g['name'] ?? '', $g['dba'] ?? '']) as $nm) $named($g, $nm, $d['mcs'] ?? '', 'FMCSA motor carrier registration'); }   // (the date its registration, form MCS-150, was last updated)
   foreach (read_json('tri.json', [])['sites'] ?? [] as $g) { $ys = array_keys((array) ($g['y'] ?? [])); if ($ys) $named($g, $g['name'] ?? '', max($ys) . '-12-31', 'EPA Toxics Release Inventory'); }
   foreach (read_json('cert.json', [])['sites'] ?? [] as $g) foreach ($g['firms'] ?? [] as $f) { $d = empty($f[6]) || $f[6] >= $today ? $today : $iso($f[6]); $named($g, ($f[1] ?? '') ?: ($f[0] ?? ''), $d, 'Certified firm'); }
   foreach (read_json('lobby.json', [])['sites'] ?? [] as $g) $named($g, $g['employer'] ?? '', $iso($g['latest'] ?? ''), 'City lobbying');

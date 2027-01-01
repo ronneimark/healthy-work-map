@@ -38,7 +38,7 @@ function portal_ds_rewrite($url) {
 function portal_ds_base($src) {
   $S = portal_card_def($src) ?? [];
   $b = $S['base'] ?? 'https://data.cityofchicago.org';
-  return [$b, str_contains($b, 'illinois.gov') ? 'State of Illinois data portal' : (str_contains($b, 'cookcounty') ? 'Cook County data portal' : 'City of Chicago data portal')];
+  return [$b, str_contains($b, 'illinois.gov') ? 'State of Illinois data portal' : (str_contains($b, 'cookcounty') ? 'Cook County data portal' : (str_contains($b, 'transportation.gov') ? 'U.S. Department of Transportation data portal' : 'City of Chicago data portal'))];
 }
 /* The sources a card lists: its datasets (with their names where the card knows them) and its other links, each with what
    the team changed, then the ones the team added. Each: [key, title, url, id (dataset ID or ''), original, used (the

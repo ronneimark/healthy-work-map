@@ -216,7 +216,7 @@ function src_list($k, $open) { $CS = portal_card_sources($k); ?>
 <?php
 // the sources in the order of the map's filters and popups, under the same headings (any source not named here goes last)
 $SRC_GROUPS = [
-  'Business details' => ['owners', 'idfpr', 'irs', 'wards', 'citysvc'],
+  'Business details' => ['owners', 'idfpr', 'fmcsa', 'irs', 'wards', 'citysvc'],
   'Labor and Employment Relations' => ['nlrb', 'whd', 'ihrc', 'warn', 'visa', 'lm20', 'dtla', 'idoldebar', 'idolpea'],
   'Community and Worker Health' => ['env', 'osha', 'ita', 'itac', 'sir', 'iwcc', 'idphnh', 'bldg', 'permits', 'echo', 'tri', 'asb', 'food', 'sr311'],
   'Grants' => ['sbif', 'tif', 'tifworks', 'nof', 'cdg', 'stgrants', 'dceoca', 'edge', 'ppp'],
@@ -256,7 +256,7 @@ if ($rest) $SRC_GROUPS['Other sources'] = $rest;
 <?php foreach ($keys as $k): $S = PORTAL_SOURCES[$k];
   $staged = portal_staged($k);
   $file = rtrim($S['files'][0], '/'); $cur = read_json($file, []);
-  $base = $S['base'] ?? 'https://data.cityofchicago.org'; $who = isset($S['base']) ? (str_contains($S['base'], 'illinois.gov') ? 'State' : 'Cook County') : 'City'; $from = $S['from'] ?? (isset($S['base']) ? 'Cook County' : 'the City');
+  $base = $S['base'] ?? 'https://data.cityofchicago.org'; $who = isset($S['base']) ? (str_contains($S['base'], 'illinois.gov') ? 'State' : (str_contains($S['base'], 'transportation.gov') ? 'U.S. Department of Transportation' : 'Cook County')) : 'City'; $from = $S['from'] ?? (isset($S['base']) ? 'Cook County' : 'the City');
   $ids = implode(', ', array_map(fn($i) => '<a href="' . h($base) . '/d/' . h($i) . '" target="_blank" rel="noopener">' . h($i) . '</a>', $S['ids']));
   $up = !empty($S['upload']); ?>
 <section class="card" id="src-<?= h($k) ?>">

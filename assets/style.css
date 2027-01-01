@@ -1411,3 +1411,5 @@ body.filter-hidden .q-help { left: 12px; }
 .sos-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .sos-form { margin: 0; }
 .sos-btn { white-space: normal; text-align: left; }
+/* motor carrier registration (FMCSA): fleet size */
+.lb-sw-mc-big { background: #0d3b66; } .lb-sw-mc-mid { background: #3c78b5; } .lb-sw-mc-one { background: #9cc3e6; } .lb-sw-mc-zero { background: #cfd8e3; } .lb-sw-mc-none { background: #fff; border: 1px solid #8a9099; }
