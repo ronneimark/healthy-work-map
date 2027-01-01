@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101r">
+<link rel="stylesheet" href="assets/style.css?v=20270101s">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101r"></script>
+<script src="assets/common.js?v=20270101s"></script>
 <script>
 (async function () {
   'use strict';
@@ -288,7 +288,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101r').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270101s').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1813,9 +1813,29 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     try { sc.focus({ preventScroll: true }); } catch (e) { /* (older browsers) */ }
     const more = el.querySelector('.www-more'), over = sc.scrollWidth > sc.clientWidth + 2; if (more) more.hidden = !over;
     if (!over) return;
+    wwwHbar(el, sc, content);
     const sel = sc.querySelector('th.www-sel'), first = sc.querySelector('th');
     if (!sel) return;
     sc.scrollLeft = Math.max(0, sel.offsetLeft - (first ? first.offsetWidth : 0) - (sc.clientWidth - (first ? first.offsetWidth : 0) - sel.offsetWidth) / 2);
+  }
+  // a sideways scrollbar pinned to the bottom of the popup while the table is on screen (the table's own one sits at the foot
+  // of its pane, often below what the popup shows): the two move together; on a phone the table keeps its own swipe scrolling
+  function wwwHbar(el, sc, content) {
+    const bar = el.querySelector('.www-hbar'); if (!bar || GL.isMobileView()) return;
+    sc.classList.add('www-hb'); bar.hidden = false;
+    const inner = bar.firstElementChild;
+    const size = () => { inner.style.width = (sc.scrollWidth - sc.clientWidth + bar.clientWidth) + 'px'; bar.scrollLeft = sc.scrollLeft; };
+    size();
+    let lock = false;
+    sc.addEventListener('scroll', () => { if (lock) { lock = false; return; } lock = true; bar.scrollLeft = sc.scrollLeft; });
+    bar.addEventListener('scroll', () => { if (lock) { lock = false; return; } lock = true; sc.scrollLeft = bar.scrollLeft; });
+    // the table's own sideways scrollbar is hidden, so a trackpad's sideways swipe (or shift + wheel) is passed on by hand
+    sc.addEventListener('wheel', (e) => {
+      const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+      if (dx) { sc.scrollLeft += dx; e.preventDefault(); }
+    }, { passive: false });
+    // shown only while some of the table is in view in the popup
+    if ('IntersectionObserver' in window && content) new IntersectionObserver((en) => { bar.style.visibility = en[0].isIntersecting ? '' : 'hidden'; }, { root: content, threshold: 0 }).observe(sc);
   }
   // arrow keys scroll the IDES industry table (when it has the focus), not the map behind the popup
   document.addEventListener('keydown', (e) => {
@@ -1876,7 +1896,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       <div class="www-scroll" tabindex="0" role="region" aria-label="Jobs by industry; arrow keys scroll the table"><table class="idfpr-t www-t"><thead><tr><th scope="col">Industry (NAICS sector)</th>${yr((r) => `<th scope="col"${String(r.year) === wwwYear ? ' class="www-sel"' : ''}>${GL.esc(r.year)}</th>`, '<th scope="col" class="www-map">Places on the map</th><th scope="col" class="www-map">Employees known on the map</th>')}</tr></thead><tbody>
       <tr class="www-all"><td>All industries</td>${yr((r) => cell(r, 'all'), `<td class="www-map">${live.length.toLocaleString()}</td><td class="www-map">${all[1] ? all[1].toLocaleString() : ''}</td>`)}</tr>` +
       codes.map((c) => { const m = mine[c] || [0, 0, 0]; return `<tr><td>${GL.esc(sectors[c] ? GL.titleCase(sectors[c]) : c)} <span class="muted">(${GL.esc(c)})</span></td>${yr((r) => cell(r, c), `<td class="www-map">${m[0] ? m[0].toLocaleString() : ''}</td><td class="www-map">${m[1] ? `${m[2].toLocaleString()} <span class="muted">(${m[1].toLocaleString()} place${m[1] === 1 ? '' : 's'})</span>` : ''}</td>`)}</tr>` + (c === '31-33' ? mfgRows() : ''); }).join('') +
-      `</tbody></table></div><div class="muted www-more" hidden>Scroll sideways for the other years.</div>` : ''}
+      `</tbody></table></div><div class="www-hbar" hidden aria-hidden="true"><div></div></div><div class="muted www-more" hidden>Scroll sideways for the other years.</div>` : ''}
       ${!e ? `<p class="muted" style="font-size:12px">${rep ? `IDES's ${GL.esc(wwwYear)} report has this ZIP code's industry table as a picture that could not be read, so only its total is shown for ${GL.esc(wwwYear)}.` : `No industry detail for ${GL.esc(wwwYear)}: only the totals, from a later report. An administrator can upload the ${GL.esc(wwwYear)} report on Data Updates.`}</p>` : ''}
       <div class="muted" style="font-size:12px;margin-top:6px">Jobs covered by unemployment insurance, from the Illinois Department of Employment Security. IDES publishes only these totals; its records of each employer are confidential by law. Past years are as revised in the newest report on the map (${GL.esc(newest)}). ${now ? 'Places without an industry code are not in the industry rows. Employee counts on the map come from OSHA injury reports and the team, and estimates from State incentive reports, Paycheck Protection Program loans and motor carrier registrations. ' : ''}Government jobs are not in IDES's figures.</div></div>`;
   }

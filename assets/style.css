@@ -1435,3 +1435,7 @@ body.filter-hidden .q-help { left: 12px; }
 .www-scroll .www-t thead th { position: sticky; top: 0; z-index: 2; background: #f6f3ee; box-shadow: 0 1px 0 #e3ddd2; }
 .www-scroll .www-t thead th:first-child { z-index: 3; background: #f6f3ee; }
 .www-scroll .www-t thead th.www-sel { background: #dcebf6; }
+/* the pinned sideways scrollbar under the IDES industry table (desktop) */
+.www-scroll.www-hb { overflow-x: hidden; }
+.www-hbar { position: sticky; bottom: calc(-12px - 1cm); z-index: 4; overflow-x: auto; overflow-y: hidden; height: 16px; margin: 0 0 2px; background: #fff; border-top: 1px solid #e3ddd2; }
+.www-hbar > div { height: 1px; }
