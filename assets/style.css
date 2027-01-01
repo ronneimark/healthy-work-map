@@ -1438,3 +1438,15 @@ body.filter-hidden .q-help { left: 12px; }
 /* the sideways bar pinned to the foot of the popup */
 .www-hbar { position: sticky; bottom: calc(-12px - 1cm); z-index: 5; overflow-x: auto; overflow-y: hidden; height: 16px; margin: 0 0 2px; background: #fff; border-top: 1px solid #e3ddd2; }
 .www-hbar > div { height: 1px; }
+/* ZIP code circles sit above the place markers: only their rings take the pointer, so places inside them stay clickable */
+.leaflet-interactive.zip-ring { pointer-events: visibleStroke !important; }
+.lic-zip-label { pointer-events: auto !important; cursor: pointer; }
+/* both ZIP code layers on: the labels part (jobs above the center, licensees below) and say which is which */
+body.zip-both .www-zip-label { margin-top: -20px !important; }
+body.zip-both .lic-zip-label { margin-top: 2px !important; }
+body.zip-both .www-zip-label::before { content: 'Jobs '; font-weight: 600; margin-right: 3px; }
+body.zip-both .lic-zip-label::before { content: 'Lic. '; font-weight: 600; margin-right: 3px; }
+body.zip-both .www-zip-label, body.zip-both .lic-zip-label { white-space: nowrap; }
+body.zip-both .www-zip-label:not(.wide) { width: 80px !important; margin-left: -40px !important; }
+body.zip-both .www-zip-label.wide { width: 132px !important; margin-left: -66px !important; }
+body.zip-both .lic-zip-label { width: 74px !important; margin-left: -37px !important; }

@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101w">
+<link rel="stylesheet" href="assets/style.css?v=20270101x">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101w"></script>
+<script src="assets/common.js?v=20270101x"></script>
 <script>
 (async function () {
   'use strict';
@@ -288,7 +288,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101w').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270101x').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1712,6 +1712,11 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   /* ---- individual professional licenses (IDFPR), by ZIP code: a layer of its own, loaded only when chosen (data/idfpr_zip.json);
      the team can list a ZIP's licensees of a type, with every column the State publishes (data.php?f=idfpr_people) ---- */
   document.addEventListener('change', (e) => { if (e.target.id === 'chk-idfpr') showIdfpr(e.target.checked); });   // (its checkbox is in the bar above the map)
+  // with both ZIP code layers on, their labels part: the jobs label (blue) just above the center, the licensees label (purple) just below
+  document.addEventListener('change', (e) => {
+    if (e.target.id !== 'chk-idfpr' && e.target.id !== 'chk-ideswww') return;
+    document.body.classList.toggle('zip-both', !!($('chk-idfpr') && $('chk-idfpr').checked && $('chk-ideswww') && $('chk-ideswww').checked));
+  });
   var idfprOn = false; let idfprLayer = null, idfprData = null;   // (var: the Overlay tab can be drawn before this line runs)
   async function showIdfpr(on) {
     idfprOn = on;
@@ -1721,17 +1726,21 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       if (!idfprData || !idfprData.zips) { alertIdfpr('The license counts could not be loaded.'); const c = $('chk-idfpr'); if (c) c.checked = false; idfprOn = false; return; }
     }
     if (!idfprLayer) {
-      if (!map.getPane('idfprPane')) map.createPane('idfprPane').style.zIndex = 450;   // (above the boundaries, below the places)
+      if (!map.getPane('idfprPane')) map.createPane('idfprPane').style.zIndex = 615;   // (above the place markers; only the ring takes clicks, so places inside stay clickable)
       // each circle's ZIP code as a label, over every other overlay and the place markers (below tooltips and popups); clicks pass through to what is under it
       if (!map.getPane('idfprLabels')) { const lp = map.createPane('idfprLabels'); lp.style.zIndex = 640; lp.style.pointerEvents = 'none'; }
       idfprLayer = L.layerGroup();
       const tot = (z) => Object.values(z.t || {}).reduce((a, x) => a + x[0], 0), max = Math.max(1, ...Object.values(idfprData.zips).map(tot));
       Object.entries(idfprData.zips).forEach(([zip, z]) => {
         if (!z.center) return; const n = tot(z);
-        const m = L.circleMarker(z.center, { pane: 'idfprPane', radius: 10 + 22 * Math.sqrt(n / max), color: '#5b3a8c', weight: 2, fillColor: '#8a63c4', fillOpacity: 0.35 });
-        m.bindTooltip(`${zip}: ${n.toLocaleString()} active individual licenses`, { direction: 'top' });
-        idfprLayer.addLayer(L.marker(z.center, { pane: 'idfprLabels', interactive: false, keyboard: false,
-          icon: L.divIcon({ className: 'idfpr-zip-label', iconSize: [48, 18], iconAnchor: [24, 9], html: GL.esc(zip) }) }));
+        const m = L.circleMarker(z.center, { pane: 'idfprPane', className: 'zip-ring', radius: 10 + 22 * Math.sqrt(n / max), color: '#5b3a8c', weight: 3, fillColor: '#8a63c4', fillOpacity: 0.3 });
+        m.bindTooltip(`Licensees · ${zip}: ${n.toLocaleString()} active individual licenses`, { direction: 'top', offset: [0, -m.getRadius()] });
+        m.on('tooltipopen', (ev) => circleTip(m, ev.tooltip));
+        // its ZIP code label opens the popup too (it stands above the place markers)
+        const lab = L.marker(z.center, { pane: 'idfprLabels', keyboard: false, title: `Licensees by ZIP code: ${zip}`,
+          icon: L.divIcon({ className: 'idfpr-zip-label lic-zip-label', iconSize: [48, 18], iconAnchor: [24, 9], html: GL.esc(zip) }) });
+        lab.on('click', () => m.openPopup());
+        idfprLayer.addLayer(lab);
         m.bindPopup(() => idfprPopup(zip, z), popupSizeOptions());
         m.on('popupopen', (e) => { const el = e.popup.getElement(), h = el && el.querySelector('.idfpr-pop-head'), pp = el && el.querySelector('.idfpr-pop');
           if (h && pp) pp.style.setProperty('--ih', h.offsetHeight + 'px'); });
@@ -1765,7 +1774,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       if (!wwwData || !wwwReports().length) { alertIdfpr('The jobs by ZIP code are not on the map yet. An administrator can add them from Data Updates (Jobs and workplaces by ZIP code).'); const c = $('chk-ideswww'); if (c) c.checked = false; wwwData = null; return; }
       wwwYear = String(wwwReports()[0].year || wwwAllYears().pop());
     }
-    if (!map.getPane('wwwPane')) map.createPane('wwwPane').style.zIndex = 445;
+    if (!map.getPane('wwwPane')) map.createPane('wwwPane').style.zIndex = 612;   // (above the place markers, under the licensee circles; only the ring takes clicks)
     if (!map.getPane('idfprLabels')) { const lp = map.createPane('idfprLabels'); lp.style.zIndex = 640; lp.style.pointerEvents = 'none'; }
     if (!wwwZip) {   // each ZIP code key's places on the map, and where its circle goes (a group such as "60610,60654" takes the places of each)
       const byZip = {}; data.forEach((r) => { const z = GL.clean(r['ZIP CODE']).slice(0, 5); if (z) (byZip[z] = byZip[z] || []).push(r); });
@@ -1790,15 +1799,15 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     const max = Math.max(1, ...Object.keys(wwwZip).flatMap((k) => Y.map((y) => wwwJobs(k, y) || 0)));   // (one scale for every year)
     Object.entries(wwwZip).forEach(([key, z]) => {
       const n = wwwJobs(key, wwwYear); if (n == null) return;
-      const m = L.circleMarker(z.at, { pane: 'wwwPane', radius: 8 + 26 * Math.sqrt(n / max), color: '#1f5f8b', weight: 2, fillColor: '#4a90c2', fillOpacity: 0.3 });
-      m.bindTooltip(`${key.replace(',', ' and ')}: ${n.toLocaleString()} private-sector jobs in March ${GL.esc(wwwYear)} (IDES)`, { direction: 'top', offset: [0, -m.getRadius()] });
+      const m = L.circleMarker(z.at, { pane: 'wwwPane', className: 'zip-ring', radius: 8 + 26 * Math.sqrt(n / max), color: '#1f5f8b', weight: 3, fillColor: '#4a90c2', fillOpacity: 0.25 });
+      m.bindTooltip(`Jobs · ${key.replace(',', ' and ')}: ${n.toLocaleString()} private-sector jobs in March ${GL.esc(wwwYear)} (IDES)`, { direction: 'top', offset: [0, -m.getRadius()] });
       m.on('tooltipopen', (ev) => circleTip(m, ev.tooltip));   // (on the side of the circle with room for all of it)
       m.bindPopup(() => wwwPopup(key, z.rows), popupSizeOptions());
       m.on('popupopen', (ev) => setTimeout(() => wwwScroll(ev.popup.getElement()), 150));   // (after the map refits the popup's height, at 60 ms, which redraws it)
       wwwLayer.addLayer(m);
       // its ZIP code label opens the popup too: the label stands above the place markers, which can cover the circle
       const lab = L.marker(z.at, { pane: 'idfprLabels', keyboard: false, title: `ZIP code ${key.replace(',', ' and ')}: jobs in March ${wwwYear}`,
-        icon: L.divIcon({ className: 'idfpr-zip-label www-zip-label', iconSize: [key.length > 5 ? 96 : 48, 18], iconAnchor: [key.length > 5 ? 48 : 24, 9], html: GL.esc(key.replace(',', ' & ')) }) });
+        icon: L.divIcon({ className: 'idfpr-zip-label www-zip-label' + (key.length > 5 ? ' wide' : ''), iconSize: [key.length > 5 ? 96 : 48, 18], iconAnchor: [key.length > 5 ? 48 : 24, 9], html: GL.esc(key.replace(',', ' & ')) }) });
       lab.on('click', () => m.openPopup());
       wwwLayer.addLayer(lab);
     });
