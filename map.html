@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101x">
+<link rel="stylesheet" href="assets/style.css?v=20270101y">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101x"></script>
+<script src="assets/common.js?v=20270101y"></script>
 <script>
 (async function () {
   'use strict';
@@ -288,7 +288,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101x').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270101y').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1712,11 +1712,40 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   /* ---- individual professional licenses (IDFPR), by ZIP code: a layer of its own, loaded only when chosen (data/idfpr_zip.json);
      the team can list a ZIP's licensees of a type, with every column the State publishes (data.php?f=idfpr_people) ---- */
   document.addEventListener('change', (e) => { if (e.target.id === 'chk-idfpr') showIdfpr(e.target.checked); });   // (its checkbox is in the bar above the map)
-  // with both ZIP code layers on, their labels part: the jobs label (blue) just above the center, the licensees label (purple) just below
-  document.addEventListener('change', (e) => {
-    if (e.target.id !== 'chk-idfpr' && e.target.id !== 'chk-ideswww') return;
-    document.body.classList.toggle('zip-both', !!($('chk-idfpr') && $('chk-idfpr').checked && $('chk-ideswww') && $('chk-ideswww').checked));
+  /* With both ZIP code layers on, each ZIP code has one label and one popup, with a Jobs tab and a Licensees tab (a tab for each
+     ZIP code where IDES reports several together). The jobs label stands for both; a licensee label shows only where the ZIP
+     code has no jobs circle. A blue ring opens the Jobs tab, a purple ring the Licensees tab. */
+  const zipBoth = () => !!($('chk-idfpr') && $('chk-idfpr').checked && $('chk-ideswww') && $('chk-ideswww').checked && idfprData && wwwData);
+  function syncZipBoth() {
+    const both = zipBoth(); document.body.classList.toggle('zip-both', both);
+    const shared = new Set(Object.keys(wwwZip || {}).flatMap((k) => k.split(',')));
+    document.querySelectorAll('.lic-zip-label').forEach((el) => el.classList.toggle('has-jobs', both && shared.has(el.dataset.zip)));
+  }
+  document.addEventListener('change', (e) => { if (e.target.id === 'chk-idfpr' || e.target.id === 'chk-ideswww') setTimeout(syncZipBoth, 0); });
+  function zipCombo(key, rows, first) {   // key: the jobs key ("60623", or "60610,60654"); first: 'jobs' or a licensee ZIP code
+    const lic = key.split(',').filter((z) => idfprData && idfprData.zips && idfprData.zips[z]);
+    const tabs = [['jobs', 'Jobs']].concat(lic.map((z) => ['lic-' + z, lic.length > 1 ? `Licensees ${z}` : 'Licensees']));
+    const on = first === 'jobs' || !lic.includes(first) ? 'jobs' : 'lic-' + first;
+    const bar = (t) => `<div class="zip-tabs" role="tablist">${tabs.map(([id, txt]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === t}"${id === t ? ' class="on"' : ''}>${GL.esc(txt)}</button>`).join('')}</div>`;
+    const inHead = (html, t) => html.replace('<div class="idfpr-pop-head">', '<div class="idfpr-pop-head">' + bar(t));
+    const body = [['jobs', wwwPopup(key, rows)]].concat(lic.map((z) => ['lic-' + z, idfprPopup(z, idfprData.zips[z])]));
+    return `<div class="zip-combo">${body.map(([id, html]) => `<div class="zip-tab" data-tab="${id}"${id === on ? '' : ' hidden'}>${inHead(html, id)}</div>`).join('')}</div>`;
+  }
+  function zipTabShown(el) {   // after a tab is shown: its heading height for the pinned header rows; the jobs table's sideways slide
+    const tab = el && el.querySelector('.zip-tab:not([hidden])'); if (!tab) return;
+    const h = tab.querySelector('.idfpr-pop-head'), pp = tab.querySelector('.idfpr-pop'); if (h && pp) pp.style.setProperty('--ih', h.offsetHeight + 'px');
+    if (tab.dataset.tab === 'jobs') wwwScroll(el);
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.zip-tabs button'); if (!b) return;
+    const combo = b.closest('.zip-combo'); if (!combo) return;
+    combo.querySelectorAll('.zip-tab').forEach((t) => { t.hidden = t.dataset.tab !== b.dataset.tab; });
+    const c = combo.closest('.leaflet-popup-content'); if (c) c.scrollTop = 0;
+    zipTabShown(combo.closest('.leaflet-popup') || combo);
+    const nb = combo.querySelector(`.zip-tab[data-tab="${b.dataset.tab}"] .zip-tabs button[data-tab="${b.dataset.tab}"]`); if (nb) nb.focus({ preventScroll: true });
   });
+  // the jobs ZIP code key a licensee ZIP code belongs to (a ZIP code IDES reports with another shares their key)
+  const jobsKeyOf = (zip) => Object.keys(wwwZip || {}).find((k) => k.split(',').includes(zip));
   var idfprOn = false; let idfprLayer = null, idfprData = null;   // (var: the Overlay tab can be drawn before this line runs)
   async function showIdfpr(on) {
     idfprOn = on;
@@ -1739,10 +1768,12 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
         // its ZIP code label opens the popup too (it stands above the place markers)
         const lab = L.marker(z.center, { pane: 'idfprLabels', keyboard: false, title: `Licensees by ZIP code: ${zip}`,
           icon: L.divIcon({ className: 'idfpr-zip-label lic-zip-label', iconSize: [48, 18], iconAnchor: [24, 9], html: GL.esc(zip) }) });
+        lab.on('add', () => { const el = lab.getElement(); if (el) el.dataset.zip = zip; syncZipBoth(); });
         lab.on('click', () => m.openPopup());
         idfprLayer.addLayer(lab);
-        m.bindPopup(() => idfprPopup(zip, z), popupSizeOptions());
-        m.on('popupopen', (e) => { const el = e.popup.getElement(), h = el && el.querySelector('.idfpr-pop-head'), pp = el && el.querySelector('.idfpr-pop');
+        m.bindPopup(() => { const k = zipBoth() && jobsKeyOf(zip); return k ? zipCombo(k, wwwZip[k].rows, zip) : idfprPopup(zip, z); }, popupSizeOptions());
+        m.on('popupopen', (e) => { const el = e.popup.getElement(); if (el && el.querySelector('.zip-combo')) { setTimeout(() => zipTabShown(el), 150); return; }
+          const h = el && el.querySelector('.idfpr-pop-head'), pp = el && el.querySelector('.idfpr-pop');
           if (h && pp) pp.style.setProperty('--ih', h.offsetHeight + 'px'); });
         idfprLayer.addLayer(m);
       });
@@ -1802,8 +1833,8 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       const m = L.circleMarker(z.at, { pane: 'wwwPane', className: 'zip-ring', radius: 8 + 26 * Math.sqrt(n / max), color: '#1f5f8b', weight: 3, fillColor: '#4a90c2', fillOpacity: 0.25 });
       m.bindTooltip(`Jobs · ${key.replace(',', ' and ')}: ${n.toLocaleString()} private-sector jobs in March ${GL.esc(wwwYear)} (IDES)`, { direction: 'top', offset: [0, -m.getRadius()] });
       m.on('tooltipopen', (ev) => circleTip(m, ev.tooltip));   // (on the side of the circle with room for all of it)
-      m.bindPopup(() => wwwPopup(key, z.rows), popupSizeOptions());
-      m.on('popupopen', (ev) => setTimeout(() => wwwScroll(ev.popup.getElement()), 150));   // (after the map refits the popup's height, at 60 ms, which redraws it)
+      m.bindPopup(() => (zipBoth() ? zipCombo(key, z.rows, 'jobs') : wwwPopup(key, z.rows)), popupSizeOptions());
+      m.on('popupopen', (ev) => setTimeout(() => { const el = ev.popup.getElement(); if (el && el.querySelector('.zip-combo')) zipTabShown(el); else wwwScroll(el); }, 150));   // (after the map refits the popup's height, at 60 ms, which redraws it)
       wwwLayer.addLayer(m);
       // its ZIP code label opens the popup too: the label stands above the place markers, which can cover the circle
       const lab = L.marker(z.at, { pane: 'idfprLabels', keyboard: false, title: `ZIP code ${key.replace(',', ' and ')}: jobs in March ${wwwYear}`,
@@ -1811,16 +1842,18 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       lab.on('click', () => m.openPopup());
       wwwLayer.addLayer(lab);
     });
-    wwwLayer.addTo(map);
+    wwwLayer.addTo(map); syncZipBoth();
   }
   // the industry table scrolls sideways when its years don't fit: the industry names stay pinned on the left, and it opens
   // with the chosen year in view (the newest year comes first, beside the places on the map)
   function wwwScroll(el) {
-    const sc = el && el.querySelector('.www-scroll'); if (!sc) return;
-    const content = el.querySelector('.leaflet-popup-content'), head = el.querySelector('.idfpr-pop-head'), pp = el.querySelector('.idfpr-pop');
-    if (head && pp) pp.style.setProperty('--ih', head.offsetHeight + 'px');   // (the header row pins just under the popup's heading)
+    if (!el) return;
+    // the jobs table of the popup (in a combined popup, the one on the Jobs tab, only while that tab shows)
+    const sc = el.querySelector('.zip-combo') ? el.querySelector('.zip-tab:not([hidden]) .www-scroll') : el.querySelector('.www-scroll'); if (!sc) return;
+    const box = sc.closest('.www-pop'), content = el.querySelector('.leaflet-popup-content') || sc.closest('.leaflet-popup-content');
+    const head = box.querySelector('.idfpr-pop-head'); if (head) box.style.setProperty('--ih', head.offsetHeight + 'px');   // (the header row pins just under the popup's heading)
     try { sc.focus({ preventScroll: true }); } catch (e) { /* (older browsers) */ }
-    const t = sc.querySelector('table'), more = el.querySelector('.www-more'), bar = el.querySelector('.www-hbar');
+    const t = sc.querySelector('table'), more = box.querySelector('.www-more'), bar = box.querySelector('.www-hbar');
     const max = () => Math.max(0, t.offsetWidth - sc.clientWidth), over = max() > 2;
     if (more) more.hidden = !over; if (bar) bar.hidden = !over;
     if (!over) return;
@@ -1828,16 +1861,19 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     // row can stay pinned); the bar pinned to the foot of the popup, the arrow keys and a trackpad's sideways swipe move them
     const inner = bar.firstElementChild; inner.style.width = (max() + bar.clientWidth) + 'px';
     sc._wwwSet = (x) => { x = Math.max(0, Math.min(max(), Math.round(x))); sc._wwwX = x; t.style.setProperty('--wx', x + 'px'); if (Math.abs(bar.scrollLeft - x) > 0.5) bar.scrollLeft = x; };
-    bar.addEventListener('scroll', () => { if (Math.abs(bar.scrollLeft - (sc._wwwX || 0)) > 0.5) sc._wwwSet(bar.scrollLeft); });
-    sc.addEventListener('wheel', (e) => {
-      const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
-      if (dx) { sc._wwwSet((sc._wwwX || 0) + dx); e.preventDefault(); }
-    }, { passive: false });
-    // shown only while some of the table is in view in the popup
-    if ('IntersectionObserver' in window && content) new IntersectionObserver((en) => { bar.style.visibility = en[0].isIntersecting ? '' : 'hidden'; }, { root: content, threshold: 0 }).observe(sc);
-    // open with the chosen year in view
-    const sel = sc.querySelector('th.www-sel'), first = sc.querySelector('th'), fw = first ? first.offsetWidth : 0;
-    sc._wwwSet(sel ? sel.offsetLeft - fw - (sc.clientWidth - fw - sel.offsetWidth) / 2 : 0);
+    if (!sc._wwwBound) {   // (once: a tab switch calls this again)
+      sc._wwwBound = true;
+      bar.addEventListener('scroll', () => { if (Math.abs(bar.scrollLeft - (sc._wwwX || 0)) > 0.5) sc._wwwSet(bar.scrollLeft); });
+      sc.addEventListener('wheel', (e) => {
+        const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+        if (dx) { sc._wwwSet((sc._wwwX || 0) + dx); e.preventDefault(); }
+      }, { passive: false });
+      // shown only while some of the table is in view in the popup
+      if ('IntersectionObserver' in window && content) new IntersectionObserver((en) => { bar.style.visibility = en[0].isIntersecting ? '' : 'hidden'; }, { root: content, threshold: 0 }).observe(sc);
+      // open with the chosen year in view
+      const sel = sc.querySelector('th.www-sel'), first = sc.querySelector('th'), fw = first ? first.offsetWidth : 0;
+      sc._wwwSet(sel ? sel.offsetLeft - fw - (sc.clientWidth - fw - sel.offsetWidth) / 2 : 0);
+    } else sc._wwwSet(sc._wwwX || 0);
   }
   // arrow keys move the IDES industry table (when it has the focus), not the map behind the popup: left and right slide the
   // years, up and down scroll the popup

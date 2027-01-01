@@ -1441,12 +1441,13 @@ body.filter-hidden .q-help { left: 12px; }
 /* ZIP code circles sit above the place markers: only their rings take the pointer, so places inside them stay clickable */
 .leaflet-interactive.zip-ring { pointer-events: visibleStroke !important; }
 .lic-zip-label { pointer-events: auto !important; cursor: pointer; }
-/* both ZIP code layers on: the labels part (jobs above the center, licensees below) and say which is which */
-body.zip-both .www-zip-label { margin-top: -20px !important; }
-body.zip-both .lic-zip-label { margin-top: 2px !important; }
-body.zip-both .www-zip-label::before { content: 'Jobs '; font-weight: 600; margin-right: 3px; }
-body.zip-both .lic-zip-label::before { content: 'Lic. '; font-weight: 600; margin-right: 3px; }
-body.zip-both .www-zip-label, body.zip-both .lic-zip-label { white-space: nowrap; }
-body.zip-both .www-zip-label:not(.wide) { width: 80px !important; margin-left: -40px !important; }
-body.zip-both .www-zip-label.wide { width: 132px !important; margin-left: -66px !important; }
-body.zip-both .lic-zip-label { width: 74px !important; margin-left: -37px !important; }
+/* both ZIP code layers on: one label per ZIP code (the jobs label; a licensee label only where there is no jobs circle), one
+   popup with Jobs and Licensees tabs */
+body.zip-both .lic-zip-label.has-jobs { display: none !important; }
+body.zip-both .www-zip-label { border-color: #1f5f8b; box-shadow: 0 0 0 2px rgba(138, 99, 196, .55); }
+.zip-tabs { display: flex; gap: 4px; margin: 0 0 8px; border-bottom: 1px solid #e3ddd2; }
+.zip-tabs button { font: 600 12.5px/1 var(--font, sans-serif); padding: 6px 10px; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; background: none; color: #555; cursor: pointer; margin-bottom: -1px; }
+.zip-tabs button:hover { color: #222; background: #f6f3ee; }
+.zip-tabs button.on { background: #fff; color: #222; border-color: #e3ddd2; }
+.zip-tabs button[data-tab="jobs"].on { box-shadow: inset 0 3px 0 #1f5f8b; }
+.zip-tabs button[data-tab^="lic-"].on { box-shadow: inset 0 3px 0 #5b3a8c; }
