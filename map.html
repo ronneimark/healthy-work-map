@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101g">
+<link rel="stylesheet" href="assets/style.css?v=20270101h">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -113,6 +113,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     <label class="mb-btn mb-inactive" title="Land the City of Chicago owns or leases now (the City-Owned Land Inventory): vacant lots, City buildings and other parcels, with who manages each and whether it is for sale; and land it sold in the past 24 months, shown as hollow purple circles (no longer City property). Not part of the business directory."><input type="checkbox" id="chk-cityland"> City-owned land</label>
     <label class="mb-btn mb-inactive" title="Individual professional licenses (State): nurses, barbers, electricians and the other professions the Illinois Department of Financial and Professional Regulation licenses, counted by ZIP code (the State gives no street address for a person)"><input type="checkbox" id="chk-idfpr"> Licensees by ZIP code</label>
     <label class="mb-btn mb-inactive" title="Private-sector jobs in each Chicago ZIP code, by industry, and how many of them the places on this map account for (Illinois Department of Employment Security, Where Workers Work: totals only, as the State keeps employer records confidential)"><input type="checkbox" id="chk-ideswww"> Jobs by ZIP code</label>
+    <label class="mb-btn" id="www-year-wrap" hidden title="The year the ZIP code circles show (IDES counts jobs in March). A year marked “totals only” has no industry detail until its report is uploaded.">in March <select id="www-year" aria-label="Year of the jobs by ZIP code"></select></label>
     <label class="mb-btn mb-inactive" title="Also show places marked closed or inactive (faded on the map)"><input type="checkbox" id="m-inactive"> <span id="m-inactive-l">Include inactive</span></label>
     <button type="button" class="mb-btn mb-draw" id="mb-draw" aria-pressed="false" title="Draw an area on the map; the map and list keep only what is inside">&#9998; Draw</button>
     <button type="button" class="mb-btn mb-draw mb-x" id="mb-draw-clear" hidden title="Remove the area you drew">Drawn area &times;</button>
@@ -192,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101g"></script>
+<script src="assets/common.js?v=20270101h"></script>
 <script>
 (async function () {
   'use strict';
@@ -287,7 +288,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101g').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270101h').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1749,7 +1750,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     if (e.target.id === 'chk-ideswww') showWww(e.target.checked);
     if (e.target.id === 'www-year') { wwwYear = e.target.value; drawWww(); }
   });
-  var wwwLayer = null, wwwData = null, wwwKey = null, wwwYear = '', wwwZip = null;
+  var wwwLayer = null, wwwData = null, wwwYear = '', wwwZip = null;
   function wwwReports() {   // the reports, newest first (a file of one report from before years were kept, too)
     const d = wwwData || {}; const R = d.reports || (d.emp ? { [d.year || '']: Object.assign({ estYears: d.years || [], jobs: {}, jobYears: [] }, d) } : {});
     return Object.keys(R).sort().reverse().map((y) => R[y]);
@@ -1758,7 +1759,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   function wwwEst(z, y) { for (const r of wwwReports()) { const i = (r.estYears || []).indexOf(String(y)); if (i >= 0 && r.est && r.est[z] && r.est[z][i] != null) return r.est[z][i]; } return null; }
   function wwwAllYears() { const Y = new Set(); wwwReports().forEach((r) => { (r.jobYears || []).forEach((y) => Y.add(String(y))); if (r.year) Y.add(String(r.year)); }); return [...Y].sort(); }
   async function showWww(on) {
-    if (!on) { if (wwwLayer) map.removeLayer(wwwLayer); if (wwwKey) wwwKey.remove(); return; }
+    if (!on) { if (wwwLayer) map.removeLayer(wwwLayer); const yw = $('www-year-wrap'); if (yw) yw.hidden = true; return; }
     if (!wwwData) {
       try { wwwData = await GL.fetchRetry('admin/data.php?f=ideswww', { credentials: 'same-origin' }).then((r) => r.json()); } catch (e) { wwwData = null; }
       if (!wwwData || !wwwReports().length) { alertIdfpr('The jobs by ZIP code are not on the map yet. An administrator can add them from Data Updates (Jobs and workplaces by ZIP code).'); const c = $('chk-ideswww'); if (c) c.checked = false; wwwData = null; return; }
@@ -1777,15 +1778,11 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
         wwwZip[key] = { rows, at: [mid((r) => +r.LATITUDE), mid((r) => +r.LONGITUDE)] };
       });
     }
-    if (!wwwKey) {
-      const Key = L.Control.extend({ options: { position: 'bottomleft' }, onAdd() { const d = L.DomUtil.create('div', 'cl-key www-key');
-        const yrs = wwwAllYears().reverse(), rep = new Set(wwwReports().map((r) => String(r.year)));
-        d.innerHTML = `<b>Jobs by ZIP code</b> <label>in March <select id="www-year" aria-label="Year">${yrs.map((y) => `<option value="${y}"${y === wwwYear ? ' selected' : ''}>${y}${rep.has(y) ? '' : ' (totals only)'}</option>`).join('')}</select></label>
-          <span class="muted">Circles sized by private-sector jobs (IDES). Years marked “totals only” have no industry detail until that year’s report is uploaded.</span>`;
-        L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; } });
-      wwwKey = new Key();
-    }
-    wwwKey.addTo(map); drawWww();
+    const yw = $('www-year-wrap'), ys = $('www-year');
+    if (ys && !ys.options.length) { const rep = new Set(wwwReports().map((r) => String(r.year)));
+      ys.innerHTML = wwwAllYears().reverse().map((y) => `<option value="${y}"${y === wwwYear ? ' selected' : ''}>${y}${rep.has(y) ? '' : ' (totals only)'}</option>`).join(''); }
+    if (yw) yw.hidden = false;
+    drawWww();
   }
   function drawWww() {
     if (wwwLayer) map.removeLayer(wwwLayer);
