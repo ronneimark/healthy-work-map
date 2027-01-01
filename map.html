@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101ab">
+<link rel="stylesheet" href="assets/style.css?v=20270101ac">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101ab"></script>
+<script src="assets/common.js?v=20270101ac"></script>
 <script>
 (async function () {
   'use strict';
@@ -288,7 +288,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101ab').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270101ac').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1750,6 +1750,42 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   const jobsKeyOf = (zip) => Object.keys(wwwZip || {}).find((k) => k.split(',').includes(zip));
   // every ZIP code circle (jobs and licensees) is one size, in screen pixels, so it shows the same at any zoom and its label fits inside
   const ZIP_R = 28;
+  /* where a ZIP code's circle goes: the center of the ZIP code (of the ZIP codes together, for a group such as 60610 and 60654),
+     from the ZIP code boundaries; where the center falls outside an odd-shaped ZIP code, or close to its edge, the spot inside
+     it with the most room to every edge. null when there is no boundary (the circle then stands amid the places there). */
+  const zipSpotCache = {};
+  function zipSpot(zips) {
+    const key = zips.join(','); if (key in zipSpotCache) return zipSpotCache[key];
+    const feats = bndGeo ? bndGeo.features.filter((f) => f.properties.layer === 'zip' && zips.includes(String(f.properties.name))) : [];
+    if (!feats.length) return (zipSpotCache[key] = null);
+    const rings = feats.flatMap((f) => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).map((p) => p[0]));
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    rings.forEach((r) => r.forEach(([x, y]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }));
+    const k = Math.cos(((y0 + y1) / 2) * Math.PI / 180);   // (a degree of longitude is shorter than one of latitude here)
+    const inside = (lat, lon) => feats.some((f) => inGeom(f.geometry, lat, lon));
+    const room = (lat, lon) => {   // the distance to the nearest edge
+      let d = Infinity;
+      rings.forEach((r) => { for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        const ax = r[j][0] * k, ay = r[j][1], bx = r[i][0] * k, by = r[i][1], px = lon * k, py = lat;
+        const dx = bx - ax, dy = by - ay, t = dx || dy ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy))) : 0;
+        d = Math.min(d, Math.hypot(px - ax - t * dx, py - ay - t * dy)); } });
+      return d;
+    };
+    // the area-weighted center of all of it
+    let A = 0, cx = 0, cy = 0;
+    rings.forEach((r) => { for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const f = r[j][0] * r[i][1] - r[i][0] * r[j][1]; A += f; cx += (r[j][0] + r[i][0]) * f; cy += (r[j][1] + r[i][1]) * f; } });
+    const cen = A ? [cy / (3 * A), cx / (3 * A)] : null;
+    // the roomiest spot: a grid over the ZIP code, then finer grids around the best point
+    let best = null, bestD = -1, sx = (x1 - x0) / 24, sy = (y1 - y0) / 24, bx = (x0 + x1) / 2, by = (y0 + y1) / 2, hx = (x1 - x0) / 2, hy = (y1 - y0) / 2;
+    for (let pass = 0; pass < 3; pass++) {
+      for (let lon = bx - hx; lon <= bx + hx + 1e-12; lon += sx) for (let lat = by - hy; lat <= by + hy + 1e-12; lat += sy) {
+        if (!inside(lat, lon)) continue; const d = room(lat, lon); if (d > bestD) { bestD = d; best = [lat, lon]; }
+      }
+      if (!best) break; by = best[0]; bx = best[1]; hx = sx * 2; hy = sy * 2; sx /= 6; sy /= 6;
+    }
+    const at = cen && inside(cen[0], cen[1]) && room(cen[0], cen[1]) >= 0.6 * bestD ? cen : best;
+    return (zipSpotCache[key] = at);
+  }
   var idfprOn = false; let idfprLayer = null, idfprData = null;   // (var: the Overlay tab can be drawn before this line runs)
   async function showIdfpr(on) {
     idfprOn = on;
@@ -1765,13 +1801,14 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       idfprLayer = L.layerGroup();
       const tot = (z) => Object.values(z.t || {}).reduce((a, x) => a + x[0], 0), max = Math.max(1, ...Object.values(idfprData.zips).map(tot));
       Object.entries(idfprData.zips).forEach(([zip, z]) => {
-        if (!z.center) return; const n = tot(z);
-        const m = L.circleMarker(z.center, { pane: 'idfprPane', className: 'zip-ring', radius: ZIP_R, color: '#5b3a8c', weight: 3, fillColor: '#8a63c4', fillOpacity: 0.3 });
+        if (!z.center && !zipSpot([zip])) return; const n = tot(z);
+        const at = zipSpot([zip]) || z.center;
+        const m = L.circleMarker(at, { pane: 'idfprPane', className: 'zip-ring', radius: ZIP_R, color: '#5b3a8c', weight: 3, fillColor: '#8a63c4', fillOpacity: 0.3 });
         m._zip = zip; m.on('add', () => syncZipBoth());
         m.bindTooltip(`Licensees · ${zip}: ${n.toLocaleString()} active individual licenses`, { direction: 'top', offset: [0, -m.getRadius()] });
         m.on('tooltipopen', (ev) => circleTip(m, ev.tooltip));
         // its ZIP code label opens the popup too (it stands above the place markers)
-        const lab = L.marker(z.center, { pane: 'idfprLabels', keyboard: false, title: `Licensees by ZIP code: ${zip}`,
+        const lab = L.marker(at, { pane: 'idfprLabels', keyboard: false, title: `Licensees by ZIP code: ${zip}`,
           icon: L.divIcon({ className: 'idfpr-zip-label lic-zip-label', iconSize: [48, 18], iconAnchor: [24, 9], html: GL.esc(zip) }) });
         lab.on('add', () => { const el = lab.getElement(); if (el) el.dataset.zip = zip; syncZipBoth(); });
         lab.on('click', () => m.openPopup());
@@ -1820,7 +1857,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
         const rows = key.split(',').flatMap((z) => byZip[z] || []), pts = rows.filter((r) => +r.LATITUDE && +r.LONGITUDE);
         if (pts.length < 3) return;   // (a ZIP code outside the map's areas)
         const mid = (f) => pts.map(f).sort((a, b) => a - b)[pts.length >> 1];
-        wwwZip[key] = { rows, at: [mid((r) => +r.LATITUDE), mid((r) => +r.LONGITUDE)] };
+        wwwZip[key] = { rows, at: zipSpot(key.split(',')) || [mid((r) => +r.LATITUDE), mid((r) => +r.LONGITUDE)] };
       });
     }
     const yw = $('www-year-wrap'), ys = $('www-year');
