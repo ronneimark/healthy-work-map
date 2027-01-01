@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101y">
+<link rel="stylesheet" href="assets/style.css?v=20270101z">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101y"></script>
+<script src="assets/common.js?v=20270101z"></script>
 <script>
 (async function () {
   'use strict';
@@ -288,7 +288,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101y').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270101z').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1724,7 +1724,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   document.addEventListener('change', (e) => { if (e.target.id === 'chk-idfpr' || e.target.id === 'chk-ideswww') setTimeout(syncZipBoth, 0); });
   function zipCombo(key, rows, first) {   // key: the jobs key ("60623", or "60610,60654"); first: 'jobs' or a licensee ZIP code
     const lic = key.split(',').filter((z) => idfprData && idfprData.zips && idfprData.zips[z]);
-    const tabs = [['jobs', 'Jobs']].concat(lic.map((z) => ['lic-' + z, lic.length > 1 ? `Licensees ${z}` : 'Licensees']));
+    const tabs = [['jobs', 'Jobs']].concat(lic.map((z) => ['lic-' + z, key.includes(',') ? `Licensees ${z}` : 'Licensees']));
     const on = first === 'jobs' || !lic.includes(first) ? 'jobs' : 'lic-' + first;
     const bar = (t) => `<div class="zip-tabs" role="tablist">${tabs.map(([id, txt]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === t}"${id === t ? ' class="on"' : ''}>${GL.esc(txt)}</button>`).join('')}</div>`;
     const inHead = (html, t) => html.replace('<div class="idfpr-pop-head">', '<div class="idfpr-pop-head">' + bar(t));
