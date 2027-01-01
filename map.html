@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101t">
+<link rel="stylesheet" href="assets/style.css?v=20270101u">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101t"></script>
+<script src="assets/common.js?v=20270101u"></script>
 <script>
 (async function () {
   'use strict';
@@ -288,7 +288,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101t').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270101u').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1807,44 +1807,39 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   // with the chosen year in view (the newest year comes first, beside the places on the map)
   function wwwScroll(el) {
     const sc = el && el.querySelector('.www-scroll'); if (!sc) return;
-    // the table is its own scroll pane (so its header row and industry names stay put): as tall as the popup allows, under its heading
-    const content = el.querySelector('.leaflet-popup-content'), head = el.querySelector('.idfpr-pop-head');
-    if (content && !GL.isMobileView()) sc.style.maxHeight = Math.max(220, content.clientHeight - (head ? head.offsetHeight : 0) - 24) + 'px';
+    const content = el.querySelector('.leaflet-popup-content'), head = el.querySelector('.idfpr-pop-head'), pp = el.querySelector('.idfpr-pop');
+    if (head && pp) pp.style.setProperty('--ih', head.offsetHeight + 'px');   // (the header row pins just under the popup's heading)
     try { sc.focus({ preventScroll: true }); } catch (e) { /* (older browsers) */ }
-    const more = el.querySelector('.www-more'), over = sc.scrollWidth > sc.clientWidth + 2; if (more) more.hidden = !over;
+    const t = sc.querySelector('table'), more = el.querySelector('.www-more'), bar = el.querySelector('.www-hbar');
+    const max = () => Math.max(0, t.offsetWidth - sc.clientWidth), over = max() > 2;
+    if (more) more.hidden = !over; if (bar) bar.hidden = !over;
     if (!over) return;
-    wwwHbar(el, sc, content);
-    const sel = sc.querySelector('th.www-sel'), first = sc.querySelector('th');
-    if (!sel) return;
-    sc.scrollLeft = Math.max(0, sel.offsetLeft - (first ? first.offsetWidth : 0) - (sc.clientWidth - (first ? first.offsetWidth : 0) - sel.offsetWidth) / 2);
-  }
-  // a sideways scrollbar pinned to the bottom of the popup while the table is on screen (the table's own one sits at the foot
-  // of its pane, often below what the popup shows): the two move together; on a phone the table keeps its own swipe scrolling
-  function wwwHbar(el, sc, content) {
-    const bar = el.querySelector('.www-hbar'); if (!bar || GL.isMobileView()) return;
-    sc.classList.add('www-hb'); bar.hidden = false;
-    const inner = bar.firstElementChild;
-    const size = () => { inner.style.width = (sc.scrollWidth - sc.clientWidth + bar.clientWidth) + 'px'; bar.scrollLeft = sc.scrollLeft; };
-    size();
-    // each follows the other (setting the position it already has starts no new scroll, so they can't echo)
-    sc.addEventListener('scroll', () => { if (Math.abs(bar.scrollLeft - sc.scrollLeft) > 0.5) bar.scrollLeft = sc.scrollLeft; });
-    bar.addEventListener('scroll', () => { if (Math.abs(sc.scrollLeft - bar.scrollLeft) > 0.5) sc.scrollLeft = bar.scrollLeft; });
-    // the table's own sideways scrollbar is hidden, so a trackpad's sideways swipe (or shift + wheel) is passed on by hand
+    // the year columns slide sideways under the pinned industry names (the popup keeps the one up-and-down scroll, so the header
+    // row can stay pinned); the bar pinned to the foot of the popup, the arrow keys and a trackpad's sideways swipe move them
+    const inner = bar.firstElementChild; inner.style.width = (max() + bar.clientWidth) + 'px';
+    sc._wwwSet = (x) => { x = Math.max(0, Math.min(max(), Math.round(x))); sc._wwwX = x; t.style.setProperty('--wx', x + 'px'); if (Math.abs(bar.scrollLeft - x) > 0.5) bar.scrollLeft = x; };
+    bar.addEventListener('scroll', () => { if (Math.abs(bar.scrollLeft - (sc._wwwX || 0)) > 0.5) sc._wwwSet(bar.scrollLeft); });
     sc.addEventListener('wheel', (e) => {
       const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
-      if (dx) { sc.scrollLeft += dx; bar.scrollLeft = sc.scrollLeft; e.preventDefault(); }
+      if (dx) { sc._wwwSet((sc._wwwX || 0) + dx); e.preventDefault(); }
     }, { passive: false });
     // shown only while some of the table is in view in the popup
     if ('IntersectionObserver' in window && content) new IntersectionObserver((en) => { bar.style.visibility = en[0].isIntersecting ? '' : 'hidden'; }, { root: content, threshold: 0 }).observe(sc);
+    // open with the chosen year in view
+    const sel = sc.querySelector('th.www-sel'), first = sc.querySelector('th'), fw = first ? first.offsetWidth : 0;
+    sc._wwwSet(sel ? sel.offsetLeft - fw - (sc.clientWidth - fw - sel.offsetWidth) / 2 : 0);
   }
-  // arrow keys scroll the IDES industry table (when it has the focus), not the map behind the popup
+  // arrow keys move the IDES industry table (when it has the focus), not the map behind the popup: left and right slide the
+  // years, up and down scroll the popup
   document.addEventListener('keydown', (e) => {
     const sc = e.target && e.target.closest && e.target.closest('.www-scroll'); if (!sc) return;
-    const step = { ArrowLeft: [-90, 0], ArrowRight: [90, 0], ArrowUp: [0, -36], ArrowDown: [0, 36], PageUp: [0, -(sc.clientHeight - 40)], PageDown: [0, sc.clientHeight - 40], Home: [-1e6, 0], End: [1e6, 0] }[e.key];
+    const c = sc.closest('.leaflet-popup-content') || sc.closest('.www-pop');
+    const h = c ? c.clientHeight - 80 : 300;
+    const step = { ArrowLeft: [-90, 0], ArrowRight: [90, 0], ArrowUp: [0, -36], ArrowDown: [0, 36], PageUp: [0, -h], PageDown: [0, h], Home: [-1e6, 0], End: [1e6, 0] }[e.key];
     if (!step || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault(); e.stopPropagation();
-    sc.scrollLeft += step[0]; sc.scrollTop += step[1];   // (a jump: smooth scrolling is unreliable inside the popup)
-    const bar = sc.parentNode && sc.parentNode.querySelector('.www-hbar'); if (bar && !bar.hidden) bar.scrollLeft = sc.scrollLeft;
+    if (step[0] && sc._wwwSet) sc._wwwSet((sc._wwwX || 0) + step[0]);
+    if (step[1] && c) c.scrollTop += step[1];
   }, true);
   // a small line chart of a series of [year, value] (null: no figure that year)
   function wwwSpark(pts, color) {

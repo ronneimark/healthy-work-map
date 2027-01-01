@@ -1421,21 +1421,20 @@ body.filter-hidden .q-help { left: 12px; }
 .www-trend { margin: 6px 0; } .www-spark { display: block; max-width: 360px; }
 #www-year-wrap[hidden] { display: none !important; }
 .www-t .www-sub td:first-child { padding-left: 18px; color: #555; } .www-t .www-sub td { font-size: 12px; }
-/* the IDES industry table: scrolls sideways when its years don't fit, industry names pinned on the left */
-.www-scroll { overflow-x: auto; max-width: 100%; }
+/* the IDES industry table: the popup keeps its one up-and-down scroll; the header row pins under the popup's heading, the
+   industry names stay on the left, and the year columns slide sideways (by --wx, set from the pinned bar, keys or trackpad) */
+.www-scroll { overflow-x: clip; overflow-y: visible; max-width: 100%; }
+.www-scroll:focus { outline: none; } .www-scroll:focus-visible { outline: 2px solid #1f5f8b; outline-offset: 2px; }
 .www-scroll .www-t { width: auto; min-width: 100%; }
 .www-scroll .www-t th, .www-scroll .www-t td { white-space: nowrap; }
-.www-scroll .www-t th:first-child, .www-scroll .www-t td:first-child { position: sticky; left: 0; z-index: 1; background: #fff; white-space: normal; min-width: 170px; max-width: 230px; box-shadow: 1px 0 0 #e3ddd2; }
-.www-scroll .www-t tr.www-all td:first-child { background: #fff; }
-.www-more { font-size: 11.5px; margin-top: 2px; }
-.www-t .www-map { background: #f6f3ec; }
-/* the IDES industry table as its own scroll pane: header row pinned at the top, industry names on the left */
-.www-scroll { overflow: auto; overscroll-behavior: contain; }
-.www-scroll:focus { outline: none; } .www-scroll:focus-visible { outline: 2px solid #1f5f8b; outline-offset: 2px; }
-.www-scroll .www-t thead th { position: sticky; top: 0; z-index: 2; background: #f6f3ee; box-shadow: 0 1px 0 #e3ddd2; }
-.www-scroll .www-t thead th:first-child { z-index: 3; background: #f6f3ee; }
+.www-scroll .www-t th:not(:first-child), .www-scroll .www-t td:not(:first-child) { transform: translateX(calc(-1 * var(--wx, 0px))); }
+.www-scroll .www-t th:first-child, .www-scroll .www-t td:first-child { position: relative; z-index: 2; background: #fff; white-space: normal; min-width: 170px; max-width: 230px; box-shadow: 1px 0 0 #e3ddd2; }
+.www-scroll .www-t thead th { position: sticky; top: calc(var(--ih, 52px) - 12px); z-index: 3; background: #f6f3ee; box-shadow: 0 1px 0 #e3ddd2; }
+.www-scroll .www-t thead th:first-child { z-index: 4; box-shadow: 1px 1px 0 #e3ddd2; }
 .www-scroll .www-t thead th.www-sel { background: #dcebf6; }
-/* the pinned sideways scrollbar under the IDES industry table (desktop) */
-.www-scroll.www-hb { overflow-x: hidden; }
-.www-hbar { position: sticky; bottom: calc(-12px - 1cm); z-index: 4; overflow-x: auto; overflow-y: hidden; height: 16px; margin: 0 0 2px; background: #fff; border-top: 1px solid #e3ddd2; }
+.www-t .www-map { background: #f6f3ec; }
+.www-t .www-sub td:first-child { padding-left: 18px; color: #555; } .www-t .www-sub td { font-size: 12px; }
+.www-more { font-size: 11.5px; margin-top: 2px; }
+/* the sideways bar pinned to the foot of the popup */
+.www-hbar { position: sticky; bottom: calc(-12px - 1cm); z-index: 5; overflow-x: auto; overflow-y: hidden; height: 16px; margin: 0 0 2px; background: #fff; border-top: 1px solid #e3ddd2; }
 .www-hbar > div { height: 1px; }
