@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101ag">
+<link rel="stylesheet" href="assets/style.css?v=20270101ah">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -113,7 +113,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     <label class="mb-btn mb-inactive" title="Land the City of Chicago owns or leases now (the City-Owned Land Inventory): vacant lots, City buildings and other parcels, with who manages each and whether it is for sale; and land it sold in the past 24 months, shown as hollow purple circles (no longer City property). Not part of the business directory."><input type="checkbox" id="chk-cityland"> City-owned land</label>
     <label class="mb-btn mb-inactive" title="Individual professional licenses (State): nurses, barbers, electricians and the other professions the Illinois Department of Financial and Professional Regulation licenses, counted by ZIP code (the State gives no street address for a person)"><input type="checkbox" id="chk-idfpr"> Licensees by ZIP code</label>
     <label class="mb-btn mb-inactive" title="Private-sector jobs in each Chicago ZIP code, by industry, and how many of them the places on this map account for (Illinois Department of Employment Security, Where Workers Work: totals only, as the State keeps employer records confidential)"><input type="checkbox" id="chk-ideswww"> Jobs by ZIP code</label>
-    <label class="mb-btn" id="www-year-wrap" hidden title="The circles show the newest year's jobs, shaded by the change since the year chosen here: green for more jobs, red for fewer (IDES counts jobs in March). A year marked “totals only” has no industry detail until its report is uploaded.">change since <select id="www-year" aria-label="Show the change in jobs since this year"></select><span class="www-key" aria-hidden="true"><i class="dn"></i>fewer <i class="up"></i>more</span></label>
+    <label class="mb-btn" id="www-year-wrap" hidden title="The circles show the newest year's jobs, shaded by the change since the year chosen here: green for more jobs, red for fewer (IDES counts jobs in March). A year marked “totals only” has no industry detail until its report is uploaded.">change since <select id="www-year" aria-label="Show the change in jobs since this year"></select><span class="www-legend" role="img" aria-label="Circle colors: brown for fewer jobs, teal for more, darkest at a change of 30% or more; grey with no figure. Each circle's label gives the change."><span class="www-lg-lab">−30%+</span><span class="www-grad"></span><span class="www-lg-lab">+30%+</span><i class="www-none"></i><span class="www-lg-lab">no figure</span></span></label>
     <label class="mb-btn mb-inactive" title="Also show places marked closed or inactive (faded on the map)"><input type="checkbox" id="m-inactive"> <span id="m-inactive-l">Include inactive</span></label>
     <button type="button" class="mb-btn mb-draw" id="mb-draw" aria-pressed="false" title="Draw an area on the map; the map and list keep only what is inside">&#9998; Draw</button>
     <button type="button" class="mb-btn mb-draw mb-x" id="mb-draw-clear" hidden title="Remove the area you drew">Drawn area &times;</button>
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101ag"></script>
+<script src="assets/common.js?v=20270101ah"></script>
 <script>
 (async function () {
   'use strict';
@@ -288,7 +288,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101ag').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270101ah').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1671,7 +1671,9 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
         pane: fill ? 'glZoning' : 'glBnd', smoothFactor: 0.5, interactive: fill,
         style: (f) => { const c = bndColor[k + ':' + f.properties.id];
           const thin = k === 'ca' && caRegion[f.properties.id] === 'else';   // community areas outside the map area: thinner lines
-          return fill ? { color: line ? B.line : c, weight: line ? 3 : thin ? 0.6 : 1.2, opacity: thin ? 0.7 : 0.95, fillColor: c, fillOpacity: 0.4 }
+          // the outline in dark gray (#444): 5.5:1 or more against every fill color and 9:1 against the basemap (WCAG 1.4.11, 3:1);
+          // an outline in the area's own color reached only 1.3-2.6:1 against its own fill
+          return fill ? { color: line ? B.line : '#444', weight: line ? 3 : thin ? 0.6 : 1.2, opacity: thin ? 0.7 : 0.95, fillColor: c, fillOpacity: 0.4 }
             : { color: B.line, weight: 2.6, opacity: 0.9, dashArray: '7 5', fill: false }; },
         onEachFeature: (f, l) => { if (!fill) return;
           l.bindTooltip(() => `<b>${GL.esc(f.properties.name)}</b>${popLine(k, f.properties) ? '<br>' + popLine(k, f.properties) : ''}`, { sticky: true, className: 'zoning-tip', direction: 'top', offset: [0, -6] });
@@ -1924,7 +1926,8 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       wwwLayer.addLayer(m);
       // its ZIP code label opens the popup too: the label stands above the place markers, which can cover the circle
       const lab = L.marker(z.at, { pane: 'idfprLabels', keyboard: false, title: `ZIP code ${key.replace(',', ' and ')}: jobs in March ${wwwYear}, change since ${wwwBase}`,
-        icon: L.divIcon({ className: 'idfpr-zip-label www-zip-label' + (key.length > 5 ? ' wide' : ''), iconSize: [key.length > 5 ? 96 : 48, 18], iconAnchor: [key.length > 5 ? 48 : 24, 9], html: GL.esc(key.replace(',', ' & ')) }) });
+        icon: L.divIcon({ className: 'idfpr-zip-label www-zip-label' + (key.length > 5 ? ' wide' : ''), iconSize: [key.length > 5 ? 96 : 52, 30], iconAnchor: [key.length > 5 ? 48 : 26, 15],
+          html: `<span class="www-zip">${GL.esc(key.replace(',', ' & '))}</span><span class="www-pct">${chgWords(n, b)}</span>` }) });
       lab.on('click', () => m.openPopup());
       wwwLayer.addLayer(lab);
     });
@@ -1981,12 +1984,16 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     tt.options.direction = d; tt.options.offset = { top: [0, -R], bottom: [0, R], left: [-R, 0], right: [R, 0] }[d];
     tt.update();
   }
-  // a circle's fill: red for fewer jobs than in the chosen year, green for more, pale for little change (full color at 30%); grey with no figure
+  /* a circle's fill: brown for fewer jobs than in the chosen year, teal for more, pale for little change, full color at 30%; grey with no
+     figure. ColorBrewer's brown-to-teal scale (BrBG), which people with red-green color blindness can tell apart; the circle's label also
+     gives the change in words (+15%), so color is never the only sign of it (WCAG 1.4.1). */
+  const CHG_STOPS = { dn: ['f5f5f5', 'dfc27d', 'bf812d', '8c510a'], up: ['f5f5f5', '80cdc1', '35978f', '01665e'] }, CHG_NONE = '#bdbdbd';
   function chgColor(p) {
-    if (p == null || !isFinite(p)) return '#c9c4bb';
-    const t = Math.max(-1, Math.min(1, p / 0.3)), mix = (a, b, f) => '#' + [0, 2, 4].map((i) => Math.round(parseInt(a.substr(i, 2), 16) * (1 - f) + parseInt(b.substr(i, 2), 16) * f).toString(16).padStart(2, '0')).join('');
-    return t < 0 ? mix('f4efe6', 'c0392b', -t) : mix('f4efe6', '1e8449', t);
+    if (p == null || !isFinite(p)) return CHG_NONE;
+    const t = Math.max(-1, Math.min(1, p / 0.3)), st = CHG_STOPS[t < 0 ? 'dn' : 'up'], f = Math.abs(t) * (st.length - 1), i = Math.min(st.length - 2, Math.floor(f)), w = f - i;
+    return '#' + [0, 2, 4].map((j) => Math.round(parseInt(st[i].substr(j, 2), 16) * (1 - w) + parseInt(st[i + 1].substr(j, 2), 16) * w).toString(16).padStart(2, '0')).join('');
   }
+  const chgWords = (n, b) => (b ? ((n - b) / b >= 0.005 ? '+' : (n - b) / b <= -0.005 ? '−' : '±') + Math.abs(Math.round(100 * (n - b) / b)) + '%' : 'no figure');
   // a small line chart of a series of [year, value] (null: no figure that year)
   function wwwSpark(pts, color) {
     const P = pts.filter((p) => p[1] != null); if (P.length < 2) return '';
