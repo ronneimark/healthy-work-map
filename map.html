@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101ae">
+<link rel="stylesheet" href="assets/style.css?v=20270101af">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101ae"></script>
+<script src="assets/common.js?v=20270101af"></script>
 <script>
 (async function () {
   'use strict';
@@ -288,7 +288,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101ae').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270101af').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1920,9 +1920,8 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       }, { passive: false });
       // shown only while some of the table is in view in the popup
       if ('IntersectionObserver' in window && content) new IntersectionObserver((en) => { bar.style.visibility = en[0].isIntersecting ? '' : 'hidden'; }, { root: content, threshold: 0 }).observe(sc);
-      // open with the chosen year in view
-      const sel = sc.querySelector('th.www-sel'), first = sc.querySelector('th'), fw = first ? first.offsetWidth : 0;
-      sc._wwwSet(sel ? sel.offsetLeft - fw - (sc.clientWidth - fw - sel.offsetWidth) / 2 : 0);
+      // open at the start: the newest year and the change since the chosen year (whose column, further on, is highlighted)
+      sc._wwwSet(0);
     } else sc._wwwSet(sc._wwwX || 0);
   }
   // arrow keys move the IDES industry table (when it has the focus), not the map behind the popup: left and right slide the
@@ -1971,7 +1970,8 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     const jSeries = Y.map((y) => [y, wwwJobs(key, y)]), eSeries = Y.map((y) => [y, wwwEst(key, y)]);
     const firstJ = jSeries.find((p) => p[1] != null), firstE = eSeries.find((p) => p[1] != null);
     const baseJ = jSeries.find((q) => q[0] === wwwBase && q[1] != null) || firstJ, baseE = eSeries.find((q) => q[0] === wwwBase && q[1] != null) || firstE;
-    const chg = (a, b) => (a == null || b == null || a[0] === wwwYear ? '' : ` (${b >= a[1] ? 'up' : 'down'} ${Math.abs(Math.round(100 * (b - a[1]) / (a[1] || 1)))}% from ${a[1].toLocaleString()} in ${GL.esc(a[0])})`);
+    const chg = (a, b) => { if (a == null || b == null || a[0] === wwwYear) return ''; const pc = Math.round(100 * (b - a[1]) / (a[1] || 1));
+      return pc ? ` (${b >= a[1] ? 'up' : 'down'} ${Math.abs(pc)}% from ${a[1].toLocaleString()} in ${GL.esc(a[0])})` : ` (about the same as the ${a[1].toLocaleString()} in ${GL.esc(a[0])})`; };
     // the places on the map (as they are now): compared only with the newest year
     const live = rows.filter((r) => !GL.isInactive(r)), now = wwwYear === newest;
     const sec = (r) => { const c = String(GL.clean(r['NAICS CODE'])).slice(0, 2); return /^3[1-3]$/.test(c) ? '31-33' : /^4[45]$/.test(c) ? '44-45' : /^4[89]$/.test(c) ? '48-49' : c; };
