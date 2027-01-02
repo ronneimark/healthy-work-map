@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270102h">
+<link rel="stylesheet" href="assets/style.css?v=20270102i">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270102h"></script>
+<script src="assets/common.js?v=20270102i"></script>
 <script>
 (async function () {
   'use strict';
@@ -304,7 +304,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   async function loadDistricts() {
     const f = await fetch('data/districts.geojson', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     if (f && f.features && f.officeholders && Object.keys(DIST_LAYERS).every((k) => f.features.some((x) => x.properties.layer === k))) return f;
-    const [who, ...layers] = await Promise.all([fetch('assets/officeholders.json?v=20270102h').then((r) => r.json()),
+    const [who, ...layers] = await Promise.all([fetch('assets/officeholders.json?v=20270102i').then((r) => r.json()),
       ...Object.entries(DIST_LAYERS).map(([k, L]) => fetch(distUrl(L)).then((r) => r.json()).then((j) => (j.features || []).filter((x) => x.geometry).map((x) => {
         const d = distId(k, x.properties[L[3]]);
         if (!d || d === 'NaN' || (k === 'police' && d === '31')) return null;   // (TIGERweb's "not defined" areas: Lake Michigan; police "district" 31: land outside the districts)
@@ -329,7 +329,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile, distFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270102h').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270102i').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1577,7 +1577,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     police: { title: 'Police districts (District Councils)', line: '#1c3d5a', note: "The Chicago Police Department's districts in the parts of the map shown, with each district's elected three-member District Council (Community Commission for Public Safety and Accountability)." },
     cboe: { title: 'Chicago Board of Education subdistricts', line: '#4a235a', note: 'The Chicago Board of Education subdistricts in the parts of the map shown, with each seat\'s member and the member-elect who takes office January 15, 2027.' },
     sub: { title: 'Judicial subcircuits (Circuit Court)', line: '#3d3d3d', note: 'The Circuit Court of Cook County judicial subcircuits in the parts of the map shown; judges are elected from each subcircuit and countywide.' },
-    muni: { title: 'Circuit Court municipal districts', line: '#2f4f2f', note: "The Circuit Court of Cook County's six municipal districts (District 1 is the City of Chicago), with each district's courthouse." },
+    muni: { title: 'Circuit Court municipal districts', line: '#2f4f2f', note: "The Circuit Court of Cook County's six municipal districts (District 1 is the City of Chicago), with each district's courthouses." },
     tif: { title: 'TIF districts', line: '#1f6f6a', note: "All of the City's Tax Increment Financing districts (click one for when it was approved and when it expires)." },
   };
   const BND_PAL = ['#e6a23c', '#5aa469', '#4f86c6', '#c9608a', '#8e7cc3', '#d9534f', '#46b5b0', '#b5a642', '#9a7b5a'];
@@ -1686,13 +1686,13 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   const andList = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a.join(''));
   // the seat's holder(s) in a short line (tooltips, legends)
   const officeShort = (k, p) => { const o = officeOf(k, p);
-    if (k === 'muni') return p.court ? `Courthouse: ${p.court}` : '';
+    if (k === 'muni') return p.court ? `Courthouses: ${p.court}` : '';
     if (k === 'police') return o && o.members ? `Councilors: ${o.members.join(', ')}` : '';
     return o && o.name ? `${OFFICE_T[k][1]} ${o.name}${o.party ? ' (' + o.party + ')' : ''}` : ''; };
   // the seat's holder(s) in full (popups)
   function seatHtml(k, p) {
     const o = officeOf(k, p), b = (n) => `<b>${GL.esc(n)}</b>`;
-    if (k === 'muni') return `Circuit Court of Cook County, ${GL.esc(p.name)}${p.court ? ` · courthouse in ${GL.esc(p.court)}` : ''}`;
+    if (k === 'muni') return `Circuit Court of Cook County, ${GL.esc(p.name)}${p.court ? ` · courthouses: ${GL.esc(p.court)}` : ''}`;
     if (k === 'sub') return `Circuit Court of Cook County judges are elected from each subcircuit and countywide; <a href="https://www.cookcountycourt.org" target="_blank" rel="noopener">the court's site ↗</a> lists them`;
     if (k === 'police') return o && o.members && o.members.length ? `Police District Council: ${andList(o.members.map(b))}${o.members.length < 3 ? ` <span class="muted">(${3 - o.members.length} seat${o.members.length === 2 ? '' : 's'} vacant)</span>` : ''}${/^https:\/\//.test(o.url || '') ? ` · <a href="${GL.esc(o.url)}" target="_blank" rel="noopener">Council page ↗</a>` : ''}` : 'Police District Council: <span class="muted">not listed</span>';
     if (!o || !o.name) return `${OFFICE_T[k][0]}: <span class="muted">vacant or not listed</span>`;
@@ -1732,7 +1732,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       const p = f.properties;
       if (k === 'ward') { const w = wardOf(p);
         return row(label, `${GL.esc(p.name)}${w && w.name ? ` · Alderperson <b>${GL.esc(w.name)}</b>` : ''}${w && w.phone ? ` · <a href="tel:${GL.esc(w.phone.replace(/[^\d+]/g, ''))}">${GL.esc(w.phone)}</a>` : ''}${w && w.address ? `<div class="popup-how">Ward office: ${GL.esc(w.address)}</div>` : ''}`); }
-      if (k === 'muni') return row(label, `${GL.esc(p.name)}${p.court ? ` · courthouse in ${GL.esc(p.court)}` : ''}`);
+      if (k === 'muni') return row(label, `${GL.esc(p.name)}${p.court ? ` · courthouses: ${GL.esc(p.court)}` : ''}`);
       const o = officeOf(k, p) || {};
       return row(label, `${k === 'cboe' ? 'Subdistrict' : k === 'sub' ? 'Subcircuit' : 'District'} ${GL.esc(p.id)} · ${seatHtml(k, p)}${o.phone ? ` · <a href="tel:${GL.esc(String(o.phone).replace(/[^\d+]/g, ''))}">${GL.esc(o.phone)}</a>` : ''}${(k === 'cd' || k === 'ilsen' || k === 'ilhouse') && /^https:\/\//.test(o.url || '') ? ` · <a href="${GL.esc(o.url)}" target="_blank" rel="noopener">${k === 'cd' ? 'Website' : 'Legislature page'} ↗</a>` : ''}${o.note ? `<div class="popup-how">${GL.esc(o.note)}</div>` : ''}`);
     }).join('') + `<div class="popup-how">Districts: Census Bureau, Cook County Clerk and City of Chicago maps; officeholders${OFFICE && OFFICE.updated ? ` as listed ${GL.esc(OFFICE.updated)}` : ''}, as of January 3, 2027 (the 120th Congress; the 104th Illinois General Assembly, with the 105th seated January 13; the Board of Education members elected in November take office January 15). Right-click an area on the map with a district background for more.</div>`;
