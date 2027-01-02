@@ -114,6 +114,10 @@ if ($action) {
       portal_card_source_add($src, $_POST['title'] ?? '', $_POST['url'] ?? '', $_POST['agency'] ?? '', $_POST['note'] ?? '', $me['name']);
       log_activity($me['email'], "added a data source to $T"); $flash[] = "$T: data source added" . ($src === 'citysvc' && portal_ds_id($_POST['url'] ?? '') ? '. The next download reads it as a list of City facilities.' : '. It is listed on the card for the team; the download does not read it until the card is built to.');
     }
+    elseif ($action === 'census_key' && !empty(PORTAL_SOURCES[$src]['census'])) {
+      portal_census_save_key($_POST['key'] ?? ''); log_activity($me['email'], trim((string) ($_POST['key'] ?? '')) === '' ? 'removed the Census Data API key' : 'saved the Census Data API key');
+      $flash[] = trim((string) ($_POST['key'] ?? '')) === '' ? 'The Census Data API key was removed.' : 'The Census Data API key is saved. It is used for the population download.';
+    }
     elseif ($action === 'dol_key' && !empty(PORTAL_SOURCES[$src]['dol'])) {
       portal_dol_save_key($_POST['key'] ?? ''); log_activity($me['email'], trim((string) ($_POST['key'] ?? '')) === '' ? 'removed the DOL Data API key' : 'saved the DOL Data API key');
       $flash[] = trim((string) ($_POST['key'] ?? '')) === '' ? 'The DOL Data API key was removed.' : 'The DOL Data API key is saved. It is used for the OSHA inspections and Wage and Hour cases downloads.';
@@ -219,7 +223,7 @@ function src_list($k, $open) { $CS = portal_card_sources($k); ?>
 <?php
 // the sources in the order of the map's filters and popups, under the same headings (any source not named here goes last)
 $SRC_GROUPS = [
-  'Business details' => ['owners', 'idfpr', 'fmcsa', 'ideswww', 'irs', 'wards', 'citysvc'],
+  'Business details' => ['owners', 'idfpr', 'fmcsa', 'ideswww', 'census', 'irs', 'wards', 'citysvc'],
   'Labor and Employment Relations' => ['nlrb', 'whd', 'ihrc', 'warn', 'visa', 'lm20', 'dtla', 'idoldebar', 'idolpea'],
   'Community and Worker Health' => ['env', 'osha', 'ita', 'itac', 'sir', 'iwcc', 'idphnh', 'bldg', 'permits', 'echo', 'tri', 'asb', 'food', 'sr311'],
   'Grants' => ['sbif', 'tif', 'tifworks', 'nof', 'cdg', 'stgrants', 'dceoca', 'edge', 'ppp'],
@@ -280,6 +284,14 @@ if ($rest) $SRC_GROUPS['Other sources'] = $rest;
   <?php endif; ?>
   <?php if (!empty($S['manual'])): ?>
     <p class="src-manual"><b>No automatic update yet.</b> Until a way to download it is built, the team updates this source by hand: put the new file together outside the site (in the same form as the one on the map) and upload it here. The card checks it and shows what changes; it goes on the map only when it is accepted, and the file it replaces is kept in data/backup/portal/.</p>
+  <?php endif; ?>
+  <?php if (!empty($S['census'])): $ck = portal_census_key(); ?>
+    <form method="post" class="row src-key"><?= csrf_field() ?><input type="hidden" name="source" value="<?= h($k) ?>"><input type="hidden" name="action" value="census_key">
+      <label class="small"><b>Census Data API key:</b> <?= $ck !== '' ? 'saved (ending &hellip;' . h(substr($ck, -4)) . ')' : '<span class="err-text">none saved: the download needs one</span>' ?>
+        <input type="password" name="key" autocomplete="off" placeholder="<?= $ck !== '' ? 'A new key, or blank to remove it' : 'Paste the key' ?>" style="width:20em"></label>
+      <button class="btn"><?= $ck !== '' ? 'Change' : 'Save' ?></button>
+      <span class="muted small">Free from <a href="https://api.census.gov/data/key_signup.html" target="_blank" rel="noopener">api.census.gov</a> (it comes by email). It is kept with the site's private files and is never shown again.</span>
+    </form>
   <?php endif; ?>
   <?php if (!empty($S['dol'])): $dk = portal_dol_key(); ?>
     <form method="post" class="row src-key"><?= csrf_field() ?><input type="hidden" name="source" value="<?= h($k) ?>"><input type="hidden" name="action" value="dol_key">

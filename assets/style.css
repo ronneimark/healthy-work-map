@@ -1456,3 +1456,4 @@ body.zip-both .www-zip-label { border-color: #1f5f8b; box-shadow: 0 0 0 2px rgba
 .www-key i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 1px solid #1f5f8b; }
 .www-key i.dn { background: #c0392b; } .www-key i.up { background: #1e8449; margin-left: 4px; }
 .www-t .www-chg { background: #fbfaf7; } .www-t .www-chg.up { color: #1e6b3a; } .www-t .www-chg.dn { color: #a5281b; }
+.pop-t td:not(:first-child), .pop-t th:not(:first-child) { text-align: right; } .pop-t { width: 100%; }
