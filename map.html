@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270102b">
+<link rel="stylesheet" href="assets/style.css?v=20270102c">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270102b"></script>
+<script src="assets/common.js?v=20270102c"></script>
 <script>
 (async function () {
   'use strict';
@@ -291,7 +291,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     const f = await fetch('data/districts.geojson', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     if (f && f.features && f.officeholders) return f;
     const gis = 'https://gis.cookcountyil.gov/traditional/rest/services/politicalBoundary/MapServer/';
-    const [who, ...layers] = await Promise.all([fetch('assets/officeholders.json?v=20270102b').then((r) => r.json()),
+    const [who, ...layers] = await Promise.all([fetch('assets/officeholders.json?v=20270102c').then((r) => r.json()),
       ...Object.entries(DIST_LAYERS).map(([k, [id, label]]) => fetch(`${gis}${id}/query?where=1%3D1&outFields=DISTRICT_INT&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0002&geometryPrecision=5&f=geojson`)
         .then((r) => r.json()).then((j) => (j.features || []).filter((x) => x.geometry).map((x) => ({ type: 'Feature', geometry: x.geometry,
           properties: { layer: k, id: String(x.properties.DISTRICT_INT), name: label + x.properties.DISTRICT_INT } }))))]);
@@ -313,7 +313,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile, distFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270102b').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270102c').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1384,6 +1384,22 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     return polys.some((p) => inRing(p[0]) && !p.slice(1).some(inRing)); };
   const caRegion = {};
   if (bndGeo) bndGeo.features.forEach((f) => { const p = f.properties; if (p.layer === 'ca') caRegion[p.id] = p.id === '29' || p.id === '30' ? 'gl' : p.region || 'else'; });
+  /* The political districts (U.S. House, Illinois Senate, Illinois House, Cook County Board) cover all of Cook County: each gets
+     the parts of the map it lies in ("regs", as the wards have), so only the districts in the map area's parts shown are
+     colored and listed. A district is in a part when at least 2% of a grid of points over one of that part's community areas
+     (or Cicero) falls inside it, so districts that only touch a part along its edge are left out. */
+  if (bndGeo) {
+    const bbox = (f) => { const b = L.geoJSON(f).getBounds(); return [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()]; };
+    const parts = bndGeo.features.filter((f) => f.properties.layer === 'ca' && caRegion[f.properties.id] !== 'else').map((f) => [caRegion[f.properties.id], f]);
+    if (CICERO) parts.push(['cicero', CICERO]);
+    const pts = parts.map(([g, f]) => { const [s, w, n, e] = bbox(f), out = [];
+      for (let y = s; y <= n; y += 0.0025) for (let x = w; x <= e; x += 0.0025) if (inFeature(f, y, x)) out.push([y, x]);
+      return [g, out]; });
+    bndGeo.features.filter((f) => DIST_LAYERS[f.properties.layer]).forEach((f) => { const [s, w, n, e] = bbox(f), regs = new Set();
+      pts.forEach(([g, ps]) => { if (regs.has(g) || !ps.length) return; let hit = 0;
+        for (const [y, x] of ps) if (y >= s && y <= n && x >= w && x <= e && inFeature(f, y, x) && ++hit >= Math.max(2, ps.length * 0.02)) { regs.add(g); break; } });
+      f.properties.regs = [...regs]; });
+  }
   // an establishment with no Chicago community area: Cicero when it is in the town (or its record says Cicero); anything else
   // not placed goes with Greater Lawndale
   // (a Cicero address counts as Cicero even where its map point lands across a border street, as on Roosevelt Road)
