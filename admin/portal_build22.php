@@ -11,7 +11,9 @@
    The map reads the file straight from data/ (it is public: names of public officials and their public offices only). */
 
 const DIST_GIS = 'https://gis.cookcountyil.gov/traditional/rest/services/politicalBoundary/MapServer/';
-const DIST_LAYERS = ['cd' => [13, 'Congressional District '], 'ilsen' => [12, 'State Senate District '], 'ilhouse' => [11, 'State House District '], 'ccb' => [9, 'Cook County Board District ']];
+const DIST_TIGER = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_ACS2025/MapServer/';
+// U.S. House and Illinois legislative districts whole, from the Census Bureau's TIGERweb (each one reaching into Cook County); County Board: Cook County GIS
+const DIST_LAYERS = ['cd' => [54, 'Congressional District '], 'ilsen' => [56, 'State Senate District '], 'ilhouse' => [58, 'State House District '], 'ccb' => [9, 'Cook County Board District ']];
 
 function portal_dist_get($url, $what) {
   $ch = curl_init($url);
@@ -78,16 +80,17 @@ function portal_build_districts(&$log) {
   // the boundaries (Cook County GIS)
   $feats = []; $counts = [];
   foreach (DIST_LAYERS as $k => [$layer, $label]) {
-    $j = json_decode(portal_dist_get(DIST_GIS . $layer . '/query?where=1%3D1&outFields=DISTRICT_INT&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0002&geometryPrecision=5&f=geojson', 'Cook County GIS'), true);
-    if (!is_array($j) || empty($j['features'])) throw new RuntimeException("Cook County GIS sent no $label boundaries (layer $layer).");
+    $j = json_decode($k === 'ccb' ? portal_dist_get(DIST_GIS . $layer . '/query?where=1%3D1&outFields=DISTRICT_INT&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0002&geometryPrecision=5&f=geojson', 'Cook County GIS')
+      : portal_dist_get(DIST_TIGER . $layer . "/query?where=STATE%3D'17'&geometry=-88.27,41.46,-87.52,42.16&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=BASENAME&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0003&geometryPrecision=5&f=geojson", 'The Census Bureau\'s TIGERweb'), true);
+    if (!is_array($j) || empty($j['features'])) throw new RuntimeException("No $label boundaries came back (layer $layer).");
     $fs = [];
-    foreach ($j['features'] as $f) { $d = (string) ($f['properties']['DISTRICT_INT'] ?? ''); if ($d === '' || empty($f['geometry'])) continue;
+    foreach ($j['features'] as $f) { $d = (string) (int) ($f['properties']['DISTRICT_INT'] ?? $f['properties']['BASENAME'] ?? 0); if ($d === '0') $d = ''; if ($d === '' || empty($f['geometry'])) continue;
       $fs[] = ['type' => 'Feature', 'geometry' => $f['geometry'], 'properties' => ['layer' => $k, 'id' => $d, 'name' => $label . $d]]; }
     portal_dist_colors($fs); $feats = array_merge($feats, $fs); $counts[] = count($fs) . ' ' . strtolower(trim($label)) . 's';
   }
   $who['updated'] = date('n/j/Y');
-  portal_stage_file('districts', 'districts.geojson', ['type' => 'FeatureCollection', 'source' => 'Cook County GIS (politicalBoundary map service, Cook County Clerk); officeholders: Open States, congress-legislators, Cook County Board',
+  portal_stage_file('districts', 'districts.geojson', ['type' => 'FeatureCollection', 'source' => 'U.S. Census Bureau TIGERweb (U.S. House and Illinois legislative districts); Cook County GIS (County Board districts); officeholders: Open States, congress-legislators, Cook County Board',
     'updated' => date('n/j/Y'), 'officeholders' => $who, 'features' => $feats]);
-  return ['lines' => array_merge(['Boundaries from Cook County GIS: ' . implode(', ', $counts)],
+  return ['lines' => array_merge(['Boundaries (TIGERweb; County Board from Cook County GIS): ' . implode(', ', $counts)],
     $changes ? array_merge([count($changes) . ' officeholder changes (check them before accepting):'], array_slice($changes, 0, 40)) : ['No officeholder changes'])];
 }

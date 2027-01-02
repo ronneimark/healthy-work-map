@@ -210,7 +210,7 @@ const PORTAL_AGENCY = [
   'whd' => ['fed', 'U.S. Department of Labor, Wage and Hour Division'], 'visa' => ['fed', 'U.S. Department of Labor, Office of Foreign Labor Certification'],
   'lm20' => ['fed', 'U.S. Department of Labor, Office of Labor-Management Standards (through Labor Data)'], 'nlrb' => ['fed', 'National Labor Relations Board'],
   'echo' => ['fed', 'U.S. Environmental Protection Agency'], 'tri' => ['fed', 'U.S. Environmental Protection Agency'], 'ppp' => ['fed', 'U.S. Small Business Administration'],
-  'usasp' => ['fed', 'U.S. Department of the Treasury (USAspending.gov)'], 'census' => ['fed', 'U.S. Census Bureau'], 'districts' => ['county', 'Cook County GIS (Cook County Clerk, elections); Open States; congress-legislators'], 'ideswww' => ['state', 'Illinois Department of Employment Security (Economic Information and Analysis Division)'], 'fmcsa' => ['fed', 'U.S. Department of Transportation, Federal Motor Carrier Safety Administration'], 'fedc' => ['fed', 'Federal Election Commission'],
+  'usasp' => ['fed', 'U.S. Department of the Treasury (USAspending.gov)'], 'census' => ['fed', 'U.S. Census Bureau'], 'districts' => ['fed', 'U.S. Census Bureau (TIGERweb); Cook County GIS (Cook County Clerk, elections); Open States; congress-legislators'], 'ideswww' => ['state', 'Illinois Department of Employment Security (Economic Information and Analysis Division)'], 'fmcsa' => ['fed', 'U.S. Department of Transportation, Federal Motor Carrier Safety Administration'], 'fedc' => ['fed', 'Federal Election Commission'],
   'axle' => ['private', 'Data Axle (Reference Solutions)'], 'mergent' => ['private', 'Mergent Intellect (Dun & Bradstreet)'],
 ];
 

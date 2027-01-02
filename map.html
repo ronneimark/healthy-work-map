@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270102d">
+<link rel="stylesheet" href="assets/style.css?v=20270102e">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270102d"></script>
+<script src="assets/common.js?v=20270102e"></script>
 <script>
 (async function () {
   'use strict';
@@ -286,15 +286,19 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   /* Political districts (U.S. House, Illinois Senate, Illinois House, Cook County Board) in Cook County, with who holds each
      seat: data/districts.geojson, from the Data Updates card. Until that card has been run, the boundaries come straight from
      Cook County GIS and the officeholders from assets/officeholders.json (checked by hand, as of January 3, 2027). */
-  const DIST_LAYERS = { cd: [13, 'Congressional District '], ilsen: [12, 'State Senate District '], ilhouse: [11, 'State House District '], ccb: [9, 'Cook County Board District '] };
+  // U.S. House and Illinois legislative districts: whole, from the Census Bureau's TIGERweb (every district reaching into Cook County,
+  // not cut off at the county line); Cook County Board districts: Cook County GIS
+  const DIST_LAYERS = { cd: [54, 'Congressional District '], ilsen: [56, 'State Senate District '], ilhouse: [58, 'State House District '], ccb: [9, 'Cook County Board District '] };
+  const TIGER = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_ACS2025/MapServer/';
   async function loadDistricts() {
     const f = await fetch('data/districts.geojson', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     if (f && f.features && f.officeholders) return f;
     const gis = 'https://gis.cookcountyil.gov/traditional/rest/services/politicalBoundary/MapServer/';
-    const [who, ...layers] = await Promise.all([fetch('assets/officeholders.json?v=20270102d').then((r) => r.json()),
-      ...Object.entries(DIST_LAYERS).map(([k, [id, label]]) => fetch(`${gis}${id}/query?where=1%3D1&outFields=DISTRICT_INT&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0002&geometryPrecision=5&f=geojson`)
-        .then((r) => r.json()).then((j) => (j.features || []).filter((x) => x.geometry).map((x) => ({ type: 'Feature', geometry: x.geometry,
-          properties: { layer: k, id: String(x.properties.DISTRICT_INT), name: label + x.properties.DISTRICT_INT } }))))]);
+    const [who, ...layers] = await Promise.all([fetch('assets/officeholders.json?v=20270102e').then((r) => r.json()),
+      ...Object.entries(DIST_LAYERS).map(([k, [id, label]]) => fetch(k === 'ccb' ? `${gis}${id}/query?where=1%3D1&outFields=DISTRICT_INT&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0002&geometryPrecision=5&f=geojson`
+          : `${TIGER}${id}/query?where=STATE%3D'17'&geometry=-88.27,41.46,-87.52,42.16&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=BASENAME&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0003&geometryPrecision=5&f=geojson`)
+        .then((r) => r.json()).then((j) => (j.features || []).filter((x) => x.geometry).map((x) => { const d = String(parseInt(x.properties.DISTRICT_INT ?? x.properties.BASENAME, 10));
+          return { type: 'Feature', geometry: x.geometry, properties: { layer: k, id: d, name: label + d } }; })))]);
     layers.forEach(distColors);
     return { officeholders: who, features: layers.flat() };
   }
@@ -313,7 +317,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile, distFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270102d').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270102e').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1553,9 +1557,9 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     ez: { title: 'Enterprise zones', line: '#b3261e', note: "All of the City of Chicago's enterprise zones, and the Town of Cicero." },
     ward: { title: 'Wards', line: '#4b2e83', note: 'All 50 City Council wards (2023 map).' },
     zip: { title: 'ZIP codes', line: '#0b4f8a', note: 'All of the ZIP codes in the City of Chicago.' },
-    cd: { title: 'U.S. House districts', line: '#1d3f8f', note: "The U.S. House of Representatives districts in the parts of the map shown (the map in force since 2022), with each seat's member of the 120th Congress, sworn in January 3, 2027." },
-    ilsen: { title: 'Illinois Senate districts', line: '#6b2c91', note: 'The Illinois Senate districts in the parts of the map shown (the map in force since 2022), with each seat\'s senator.' },
-    ilhouse: { title: 'Illinois House districts', line: '#8a3b12', note: 'The Illinois House of Representatives districts in the parts of the map shown (the map in force since 2022), with each seat\'s representative.' },
+    cd: { title: 'U.S. House districts', line: '#1d3f8f', note: "The U.S. House of Representatives districts in the parts of the map shown (the map in force since 2022; each district whole, into the suburbs and downstate), with each seat's member of the 120th Congress, sworn in January 3, 2027." },
+    ilsen: { title: 'Illinois Senate districts', line: '#6b2c91', note: 'The Illinois Senate districts in the parts of the map shown (the map in force since 2022; each district whole), with each seat\'s senator.' },
+    ilhouse: { title: 'Illinois House districts', line: '#8a3b12', note: 'The Illinois House of Representatives districts in the parts of the map shown (the map in force since 2022; each district whole), with each seat\'s representative.' },
     ccb: { title: 'Cook County Board districts', line: '#0f5c3a', note: 'The Cook County Board of Commissioners districts in the parts of the map shown (the map in force since December 2022), with each commissioner, sworn in December 7, 2026.' },
     tif: { title: 'TIF districts', line: '#1f6f6a', note: "All of the City's Tax Increment Financing districts (click one for when it was approved and when it expires)." },
   };
