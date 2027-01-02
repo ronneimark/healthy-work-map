@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101ak">
+<link rel="stylesheet" href="assets/style.css?v=20270102a">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101ak"></script>
+<script src="assets/common.js?v=20270102a"></script>
 <script>
 (async function () {
   'use strict';
@@ -282,18 +282,49 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     map.once('dragstart zoomstart', () => { if (early) early.moved = true; });
   }
 
-  let data, areasGeo = null, bndGeo = null, otherAreasGeo = null, WARDS = {};
+  let data, areasGeo = null, bndGeo = null, otherAreasGeo = null, WARDS = {}, OFFICE = null;
+  /* Political districts (U.S. House, Illinois Senate, Illinois House, Cook County Board) in Cook County, with who holds each
+     seat: data/districts.geojson, from the Data Updates card. Until that card has been run, the boundaries come straight from
+     Cook County GIS and the officeholders from assets/officeholders.json (checked by hand, as of January 3, 2027). */
+  const DIST_LAYERS = { cd: [13, 'Congressional District '], ilsen: [12, 'State Senate District '], ilhouse: [11, 'State House District '], ccb: [9, 'Cook County Board District '] };
+  async function loadDistricts() {
+    const f = await fetch('data/districts.geojson', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (f && f.features && f.officeholders) return f;
+    const gis = 'https://gis.cookcountyil.gov/traditional/rest/services/politicalBoundary/MapServer/';
+    const [who, ...layers] = await Promise.all([fetch('assets/officeholders.json?v=20270102a').then((r) => r.json()),
+      ...Object.entries(DIST_LAYERS).map(([k, [id, label]]) => fetch(`${gis}${id}/query?where=1%3D1&outFields=DISTRICT_INT&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0002&geometryPrecision=5&f=geojson`)
+        .then((r) => r.json()).then((j) => (j.features || []).filter((x) => x.geometry).map((x) => ({ type: 'Feature', geometry: x.geometry,
+          properties: { layer: k, id: String(x.properties.DISTRICT_INT), name: label + x.properties.DISTRICT_INT } }))))]);
+    layers.forEach(distColors);
+    return { officeholders: who, features: layers.flat() };
+  }
+  // neighboring districts get different colors (districts that share boundary points, to about 100 m, are neighbors)
+  function distColors(fs) {
+    const pal = ['#e6a23c', '#5aa469', '#4f86c6', '#c9608a', '#8e7cc3', '#d9534f', '#46b5b0', '#b5a642', '#9a7b5a'], cells = {}, nb = fs.map(() => new Set());
+    fs.forEach((f, i) => { const g = f.geometry, polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+      polys.forEach((p) => p[0].forEach((c) => { const key = c[0].toFixed(3) + ',' + c[1].toFixed(3); (cells[key] = cells[key] || new Set()).add(i); })); });
+    Object.values(cells).forEach((s) => { if (s.size > 1) s.forEach((a) => s.forEach((b) => { if (a !== b) nb[a].add(b); })); });
+    const col = [];
+    fs.map((f, i) => i).sort((a, b) => nb[b].size - nb[a].size).forEach((i) => { const used = new Set([...nb[i]].map((j) => col[j]));
+      let k = 0; while (used.has(k) && k < pal.length - 1) k++; col[i] = k; fs[i].properties.color = pal[k]; });
+  }
   try {
-    let wardsFile;
-    [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
+    let wardsFile, distFile;
+    [data, areasGeo, bndGeo, otherAreasGeo, wardsFile, distFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101ak').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270102a').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
+      loadDistricts().catch(() => null),
     ]);
     WARDS = (wardsFile && wardsFile.wards) || {};
+    if (distFile && distFile.features && distFile.features.length) {
+      OFFICE = distFile.officeholders || null;
+      bndGeo = bndGeo || { type: 'FeatureCollection', features: [] };
+      bndGeo.features = bndGeo.features.concat(distFile.features);
+    }
   } catch (e) { GL.showError(e, $('map')); return; }
   // businesses an administrator marked as no longer in business stay off the map (the directory keeps them as inactive listings)
   const inactiveRows = data.filter((r) => GL.isInactive(r) && !r._site);   // (shown in the directory with Include inactive)
@@ -1506,6 +1537,10 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     ez: { title: 'Enterprise zones', line: '#b3261e', note: "All of the City of Chicago's enterprise zones, and the Town of Cicero." },
     ward: { title: 'Wards', line: '#4b2e83', note: 'All 50 City Council wards (2023 map).' },
     zip: { title: 'ZIP codes', line: '#0b4f8a', note: 'All of the ZIP codes in the City of Chicago.' },
+    cd: { title: 'U.S. House districts', line: '#1d3f8f', note: "The U.S. House of Representatives districts in Cook County (the map in force since 2022), with each seat's member of the 120th Congress, sworn in January 3, 2027." },
+    ilsen: { title: 'Illinois Senate districts', line: '#6b2c91', note: 'The Illinois Senate districts in Cook County (the map in force since 2022), with each seat\'s senator.' },
+    ilhouse: { title: 'Illinois House districts', line: '#8a3b12', note: 'The Illinois House of Representatives districts in Cook County (the map in force since 2022), with each seat\'s representative.' },
+    ccb: { title: 'Cook County Board districts', line: '#0f5c3a', note: 'The 17 Cook County Board of Commissioners districts (the map in force since December 2022), with each commissioner, sworn in December 7, 2026.' },
     tif: { title: 'TIF districts', line: '#1f6f6a', note: "All of the City's Tax Increment Financing districts (click one for when it was approved and when it expires)." },
   };
   const BND_PAL = ['#e6a23c', '#5aa469', '#4f86c6', '#c9608a', '#8e7cc3', '#d9534f', '#46b5b0', '#b5a642', '#9a7b5a'];
@@ -1605,6 +1640,23 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   const bndActive = () => Object.keys(BND).filter((k) => bndIds[k] && (view.bg === k || view.lines.has(k)));
   const bndPct = (p) => (p.share >= 0.1 ? `${p.share}% of Greater Lawndale` : p.near ? 'Borders Greater Lawndale' : '');
   // a ward's alderperson and office (data/wards.json), by the ward's number
+  /* who holds a political district's seat (data/districts.geojson officeholders, or assets/officeholders.json): a short line for
+     tooltips and legends, and the popup's rows */
+  const OFFICE_T = { cd: ['U.S. Representative', 'Rep.'], ilsen: ['State Senator', 'Sen.'], ilhouse: ['State Representative', 'Rep.'], ccb: ['Commissioner', 'Comm.'] };
+  const PARTY = { D: 'Democrat', R: 'Republican', I: 'Independent' };
+  const officeOf = (k, p) => (OFFICE && OFFICE_T[k] && OFFICE[k] ? OFFICE[k][String(p.id)] || null : null);
+  const officeShort = (k, p) => { const o = officeOf(k, p); return o && o.name ? `${OFFICE_T[k][1]} ${o.name}${o.party ? ' (' + o.party + ')' : ''}` : ''; };
+  function officeRows(k, p) {
+    if (!OFFICE_T[k]) return [];
+    const o = officeOf(k, p); if (!o || !o.name) return [`${OFFICE_T[k][0]}: <span class="muted">vacant or not listed</span>`];
+    const rows = [`${OFFICE_T[k][0]} <b>${GL.esc(o.name)}</b>${o.party ? ` (${GL.esc(PARTY[o.party] || o.party)})` : ''}`];
+    if (o.office) rows.push(`District office: ${GL.esc(o.office)}`);
+    const c = [o.phone ? `<a href="tel:${GL.esc(String(o.phone).replace(/[^\d+]/g, ''))}">${GL.esc(o.phone)}</a>` : '', /^https:\/\//.test(o.url || '') ? `<a href="${GL.esc(o.url)}" target="_blank" rel="noopener">${k === 'cd' ? 'Website' : 'Legislature page'} ↗</a>` : ''].filter(Boolean);
+    if (c.length) rows.push(c.join(' · '));
+    const src = OFFICE.sources && OFFICE.sources[k];
+    rows.push(`<span class="muted">${GL.esc(src || '')}${OFFICE.updated ? ` (list updated ${GL.esc(OFFICE.updated)})` : ''}</span>`);
+    return rows;
+  }
   const wardOf = (p) => WARDS[String(parseInt(String(p.id).replace(/\D+/g, '') || String(p.name).replace(/\D+/g, ''), 10))] || null;
   /* Population estimates (U.S. Census Bureau, American Community Survey 5-year; data/census_pop.json, from the Data Updates card):
      ZIP codes straight from the survey, with each yearly release back to 2011; community areas, wards and neighborhoods added up
@@ -1648,6 +1700,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
         w.website ? `<a href="${GL.esc(w.website)}" target="_blank" rel="noopener">Website ↗</a>` : ''].filter(Boolean);
       if (c.length) rows.push(c.join(' · '));
     }
+    rows.push(...officeRows(k, p));
     if (bndPct(p)) rows.push(GL.esc(bndPct(p)));
     if (popLine(k, p)) rows.push(popLine(k, p, true));
     if (k === 'ca' && p.region) rows.push(GL.esc(CA_REG[p.region]));
@@ -1676,7 +1729,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
           return fill ? { color: line ? B.line : '#444', weight: line ? 3 : thin ? 0.6 : 1.2, opacity: thin ? 0.7 : 0.95, fillColor: c, fillOpacity: 0.4 }
             : { color: B.line, weight: 2.6, opacity: 0.9, dashArray: '7 5', fill: false }; },
         onEachFeature: (f, l) => { if (!fill) return;
-          l.bindTooltip(() => `<b>${GL.esc(f.properties.name)}</b>${popLine(k, f.properties) ? '<br>' + popLine(k, f.properties) : ''}`, { sticky: true, className: 'zoning-tip', direction: 'top', offset: [0, -6] });
+          l.bindTooltip(() => `<b>${GL.esc(f.properties.name)}</b>${officeShort(k, f.properties) ? '<br>' + GL.esc(officeShort(k, f.properties)) : ''}${popLine(k, f.properties) ? '<br>' + popLine(k, f.properties) : ''}`, { sticky: true, className: 'zoning-tip', direction: 'top', offset: [0, -6] });
           l.bindPopup(bndPopup(f.properties), popupSizeOptions()); waitForDouble(l);
           l.on('mouseover', () => l.setStyle({ fillOpacity: 0.58 })); l.on('mouseout', () => l.setStyle({ fillOpacity: 0.4 })); },
       }).addTo(bndLayer);
@@ -1713,7 +1766,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
              Cicero, elsewhere), one group for each part shown; one that spans two parts is listed under both. A group's
              heading picks the whole group, as the community areas' do. */
           const num = (f) => parseInt(String(f.properties.name).replace(/\D+/g, ''), 10);
-          const order = (x, y) => (k === 'ward' || k === 'zip' || k === 'ez' ? (num(x) || 1e9) - (num(y) || 1e9) : 0) || String(x.properties.name).localeCompare(String(y.properties.name));
+          const order = (x, y) => (k === 'ward' || k === 'zip' || k === 'ez' || OFFICE_T[k] ? (num(x) || 1e9) - (num(y) || 1e9) : 0) || String(x.properties.name).localeCompare(String(y.properties.name));
           if (!feats.some((f) => bndRegs(f))) return [...feats].sort(order).map(item).join('');   // (a boundary file without the parts listed: one list)
           return BND_GROUPS.filter(([g]) => state.reg.has(g) || BND_ALL[k]).map(([g, h]) => {
             const x = feats.filter((f) => (bndRegs(f) || ['else']).includes(g)).sort(order); if (!x.length) return '';
@@ -1723,8 +1776,8 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       function item(f) { const p = f.properties, on = bndShown[k].has(p.id), c = bndColor[k + ':' + p.id];
           const sw = fill ? `<span class="zon-swatch" style="background:${c}${view.lines.has(k) ? ';box-shadow:inset 0 0 0 2px ' + B.line : ''}" aria-hidden="true"></span>`
             : `<span class="bnd-swatch" style="border-color:${B.line}" aria-hidden="true"></span>`;
-          const ald = k === 'ward' && wardOf(p) ? wardOf(p).name : '';
-          return `<button type="button" class="legend-cat-toggle legend-zon-toggle${on ? '' : ' cat-off'}" data-bnd="${k}" data-bid="${GL.esc(p.id)}" aria-pressed="${on}"${ald ? ` title="${GL.esc(p.name)}: Ald. ${GL.esc(ald)}"` : ''}>${sw}<span class="legend-src-name">${GL.esc(p.name)}${ald ? `<span class="ward-ald"> · ${GL.esc(ald)}</span>` : ''}</span><span class="legend-cat-count" title="Share of Greater Lawndale">${p.share >= 0.1 ? p.share + '%' : p.near ? 'next to' : ''}</span></button>`; }
+          const ald = k === 'ward' && wardOf(p) ? wardOf(p).name : officeShort(k, p);
+          return `<button type="button" class="legend-cat-toggle legend-zon-toggle${on ? '' : ' cat-off'}" data-bnd="${k}" data-bid="${GL.esc(p.id)}" aria-pressed="${on}"${ald ? ` title="${GL.esc(p.name)}: ${k === 'ward' ? 'Ald. ' : ''}${GL.esc(ald)}"` : ''}>${sw}<span class="legend-src-name">${GL.esc(p.name)}${ald ? `<span class="ward-ald"> · ${GL.esc(ald)}</span>` : ''}</span><span class="legend-cat-count" title="Share of Greater Lawndale">${p.share >= 0.1 ? p.share + '%' : p.near ? 'next to' : ''}</span></button>`; }
     }).join('');
   }
   function renderBndLegends() {
