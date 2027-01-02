@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270102f">
+<link rel="stylesheet" href="assets/style.css?v=20270102g">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270102f"></script>
+<script src="assets/common.js?v=20270102g"></script>
 <script>
 (async function () {
   'use strict';
@@ -294,20 +294,22 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     const f = await fetch('data/districts.geojson', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     if (f && f.features && f.officeholders) return f;
     const gis = 'https://gis.cookcountyil.gov/traditional/rest/services/politicalBoundary/MapServer/';
-    const [who, ...layers] = await Promise.all([fetch('assets/officeholders.json?v=20270102f').then((r) => r.json()),
+    const [who, ...layers] = await Promise.all([fetch('assets/officeholders.json?v=20270102g').then((r) => r.json()),
       ...Object.entries(DIST_LAYERS).map(([k, [id, label]]) => fetch(k === 'ccb' ? `${gis}${id}/query?where=1%3D1&outFields=DISTRICT_INT&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0002&geometryPrecision=5&f=geojson`
           : `${TIGER}${id}/query?where=STATE%3D'17'&geometry=-88.27,41.46,-87.52,42.16&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=BASENAME&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0003&geometryPrecision=5&f=geojson`)
         .then((r) => r.json()).then((j) => (j.features || []).filter((x) => x.geometry).map((x) => { const d = String(parseInt(x.properties.DISTRICT_INT ?? x.properties.BASENAME, 10));
-          return { type: 'Feature', geometry: x.geometry, properties: { layer: k, id: d, name: label + d } }; })))]);
+          return d === 'NaN' ? null : { type: 'Feature', geometry: x.geometry, properties: { layer: k, id: d, name: label + d } }; }).filter(Boolean)))]);   // (TIGERweb's "not defined" areas: Lake Michigan)
     layers.forEach(distColors);
     return { officeholders: who, features: layers.flat() };
   }
-  // neighboring districts get different colors (districts with boundary points within about 1 km of each other are treated as neighbors, so simplified outlines that no longer share points still count)
+  // neighboring districts get different colors (districts with boundary points within about 300 m of each other are neighbors, so simplified outlines that no longer share points still count)
   function distColors(fs) {
     const pal = ['#e6a23c', '#5aa469', '#4f86c6', '#c9608a', '#8e7cc3', '#d9534f', '#46b5b0', '#b5a642', '#9a7b5a'], cells = {}, nb = fs.map(() => new Set());
     fs.forEach((f, i) => { const g = f.geometry, polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
-      polys.forEach((p) => p[0].forEach((c) => { const key = c[0].toFixed(2) + ',' + c[1].toFixed(2); (cells[key] = cells[key] || new Set()).add(i); })); });
-    Object.values(cells).forEach((s) => { if (s.size > 1) s.forEach((a) => s.forEach((b) => { if (a !== b) nb[a].add(b); })); });
+      polys.forEach((p) => p[0].forEach((c) => { const key = Math.floor(c[0] / 0.003) + ',' + Math.floor(c[1] / 0.003); (cells[key] = cells[key] || new Set()).add(i); })); });
+    // (a point's own grid cell and the eight around it, so points on either side of a cell edge still meet)
+    Object.entries(cells).forEach(([key, s]) => { const [x, y] = key.split(',').map(Number);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const t = cells[(x + dx) + ',' + (y + dy)]; if (t) s.forEach((a) => t.forEach((b) => { if (a !== b) nb[a].add(b); })); } });
     const col = [];
     fs.map((f, i) => i).sort((a, b) => nb[b].size - nb[a].size).forEach((i) => { const used = new Set([...nb[i]].map((j) => col[j]));
       let k = 0; while (used.has(k) && k < pal.length - 1) k++; col[i] = k; fs[i].properties.color = pal[k]; });
@@ -317,7 +319,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile, distFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270102f').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270102g').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),

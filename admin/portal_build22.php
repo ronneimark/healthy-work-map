@@ -22,13 +22,14 @@ function portal_dist_get($url, $what) {
   if ($body === false || $code >= 300) throw new RuntimeException("$what did not respond as expected (HTTP $code" . ($err ? " $err" : '') . ').');
   return $body;
 }
-// neighboring districts get different colors: districts that share boundary points (to about 100 m) are neighbors
+// neighboring districts get different colors: districts with boundary points within about 300 m of each other are neighbors
 function portal_dist_colors(array &$feats) {
   $pal = ['#e6a23c', '#5aa469', '#4f86c6', '#c9608a', '#8e7cc3', '#d9534f', '#46b5b0', '#b5a642', '#9a7b5a'];
   $cells = []; $nb = [];
   foreach ($feats as $i => $f) { $g = $f['geometry']; $polys = $g['type'] === 'Polygon' ? [$g['coordinates']] : $g['coordinates'];
-    foreach ($polys as $p) foreach ($p[0] as $c) $cells[round($c[0], 2) . ',' . round($c[1], 2)][$i] = 1; }
-  foreach ($cells as $ids) { $ids = array_keys($ids); foreach ($ids as $a) foreach ($ids as $b) if ($a !== $b) $nb[$a][$b] = 1; }
+    foreach ($polys as $p) foreach ($p[0] as $c) $cells[(int) floor($c[0] / 0.003) . ',' . (int) floor($c[1] / 0.003)][$i] = 1; }
+  foreach ($cells as $key => $ids) { [$x, $y] = array_map('intval', explode(',', $key));   // (a cell and the eight around it)
+    for ($dx = -1; $dx <= 1; $dx++) for ($dy = -1; $dy <= 1; $dy++) { $t = $cells[($x + $dx) . ',' . ($y + $dy)] ?? null; if ($t) foreach (array_keys($ids) as $a) foreach (array_keys($t) as $b) if ($a !== $b) $nb[$a][$b] = 1; } }
   $order = array_keys($feats); usort($order, fn($a, $b) => count($nb[$b] ?? []) <=> count($nb[$a] ?? []));
   $col = [];
   foreach ($order as $i) { $used = []; foreach (array_keys($nb[$i] ?? []) as $j) if (isset($col[$j])) $used[$col[$j]] = 1;
