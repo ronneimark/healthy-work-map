@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101aj">
+<link rel="stylesheet" href="assets/style.css?v=20270101ak">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101aj"></script>
+<script src="assets/common.js?v=20270101ak"></script>
 <script>
 (async function () {
   'use strict';
@@ -288,7 +288,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101aj').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270101ak').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1848,7 +1848,8 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
         // its ZIP code label opens the popup too (it stands above the place markers)
         const lab = L.marker(at, { pane: 'idfprLabels', keyboard: true, title: `Licensees by ZIP code: ${zip}`,
           icon: L.divIcon({ className: 'idfpr-zip-label lic-zip-label', iconSize: [48, 18], iconAnchor: [24, 9], html: GL.esc(zip) }) });
-        lab.on('add', () => { const el = lab.getElement(); if (el) { el.dataset.zip = zip; el.setAttribute('role', 'button'); el.setAttribute('aria-label', `ZIP code ${zip}: ${n.toLocaleString()} active individual licenses. Opens details.`); } syncZipBoth(); });
+        lab.on('add', () => { const el = lab.getElement(); if (el) { el.dataset.zip = zip; el.setAttribute('role', 'button'); el.setAttribute('aria-label', `ZIP code ${zip}: ${n.toLocaleString()} active individual licenses. Opens details.`); el.tabIndex = 0;
+          el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); m.openPopup(); } }); } syncZipBoth(); });
         lab.on('click', () => m.openPopup());
         idfprLayer.addLayer(lab);
         m.bindPopup(() => { const k = zipBoth() && jobsKeyOf(zip); return k ? zipCombo(k, wwwZip[k].rows, zip) : zipCombo(zip, null, zip, { jobs: false, lic: true }); }, popupSizeOptions());
@@ -1929,7 +1930,8 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
         icon: L.divIcon({ className: 'idfpr-zip-label www-zip-label' + (key.length > 5 ? ' wide' : ''), iconSize: [key.length > 5 ? 96 : 52, 30], iconAnchor: [key.length > 5 ? 48 : 26, 15],
           html: `<span class="www-zip">${GL.esc(key.replace(',', ' & '))}</span><span class="www-pct">${chgWords(n, b)}</span>` }) });
       lab.on('click', () => m.openPopup());
-      lab.on('add', () => { const el = lab.getElement(); if (el) { el.setAttribute('role', 'button'); el.setAttribute('aria-label', `ZIP code ${key.replace(',', ' and ')}: ${n.toLocaleString()} jobs in ${wwwYear}, ${chgWords(n, b)} since ${wwwBase}. Opens details.`); } });   // (reachable by keyboard: Tab, then Enter)
+      lab.on('add', () => { const el = lab.getElement(); if (el) { el.setAttribute('role', 'button'); el.setAttribute('aria-label', `ZIP code ${key.replace(',', ' and ')}: ${n.toLocaleString()} jobs in ${wwwYear}, ${chgWords(n, b)} since ${wwwBase}. Opens details.`); el.tabIndex = 0;
+        el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); m.openPopup(); } }); } });   // (reachable by keyboard: Tab, then Enter)
       wwwLayer.addLayer(lab);
     });
     wwwLayer.addTo(map); syncZipBoth();
