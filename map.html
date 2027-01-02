@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270102g">
+<link rel="stylesheet" href="assets/style.css?v=20270102h">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270102g"></script>
+<script src="assets/common.js?v=20270102h"></script>
 <script>
 (async function () {
   'use strict';
@@ -288,17 +288,27 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
      Cook County GIS and the officeholders from assets/officeholders.json (checked by hand, as of January 3, 2027). */
   // U.S. House and Illinois legislative districts: whole, from the Census Bureau's TIGERweb (every district reaching into Cook County,
   // not cut off at the county line); Cook County Board districts: Cook County GIS
-  const DIST_LAYERS = { cd: [54, 'Congressional District '], ilsen: [56, 'State Senate District '], ilhouse: [58, 'State House District '], ccb: [9, 'Cook County Board District '] };
+  /* where each layer's boundaries come from: [source, layer or dataset, label, id field]
+     tiger: the Census Bureau's TIGERweb, each district whole (every one reaching into Cook County); cook: Cook County GIS
+     (politicalBoundary map service); city: the Chicago Data Portal (simplified by the portal) */
+  const DIST_LAYERS = { cd: ['tiger', 54, 'Congressional District ', 'BASENAME'], ilsen: ['tiger', 56, 'State Senate District ', 'BASENAME'],
+    ilhouse: ['tiger', 58, 'State House District ', 'BASENAME'], ccb: ['cook', 9, 'Cook County Board District ', 'DISTRICT_INT'],
+    bor: ['cook', 10, 'Board of Review District ', 'DISTRICT_INT'], police: ['city', '24zt-jpfn', 'Police District ', 'dist_num'],
+    cboe: ['cook', 28, 'School Board Subdistrict ', 'Name'], sub: ['cook', 5, 'Judicial Subcircuit ', 'DISTRICT'], muni: ['cook', 27, 'Municipal District ', 'distNum'] };
   const TIGER = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_ACS2025/MapServer/';
+  const distUrl = ([src, id, , fld]) => (src === 'tiger' ? `${TIGER}${id}/query?where=STATE%3D'17'&geometry=-88.27,41.46,-87.52,42.16&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=${fld}&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0003&geometryPrecision=5&f=geojson`
+    : src === 'city' ? `https://data.cityofchicago.org/resource/${id}.geojson?$select=${fld},simplify_preserve_topology(the_geom,0.0002)%20as%20the_geom&$limit=100`
+    : `https://gis.cookcountyil.gov/traditional/rest/services/politicalBoundary/MapServer/${id}/query?where=1%3D1&outFields=${fld === 'distNum' ? 'distNum,crtHse' : fld}&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0002&geometryPrecision=5&f=geojson`);
+  // a district's id as the map keeps it: a number, or a school board subdistrict such as 1A
+  const distId = (k, v) => (k === 'cboe' ? String(v || '').replace(/^\s*sub\s*district\s*/i, '').toUpperCase() : String(parseInt(v, 10)));
   async function loadDistricts() {
     const f = await fetch('data/districts.geojson', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    if (f && f.features && f.officeholders) return f;
-    const gis = 'https://gis.cookcountyil.gov/traditional/rest/services/politicalBoundary/MapServer/';
-    const [who, ...layers] = await Promise.all([fetch('assets/officeholders.json?v=20270102g').then((r) => r.json()),
-      ...Object.entries(DIST_LAYERS).map(([k, [id, label]]) => fetch(k === 'ccb' ? `${gis}${id}/query?where=1%3D1&outFields=DISTRICT_INT&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0002&geometryPrecision=5&f=geojson`
-          : `${TIGER}${id}/query?where=STATE%3D'17'&geometry=-88.27,41.46,-87.52,42.16&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=BASENAME&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0003&geometryPrecision=5&f=geojson`)
-        .then((r) => r.json()).then((j) => (j.features || []).filter((x) => x.geometry).map((x) => { const d = String(parseInt(x.properties.DISTRICT_INT ?? x.properties.BASENAME, 10));
-          return d === 'NaN' ? null : { type: 'Feature', geometry: x.geometry, properties: { layer: k, id: d, name: label + d } }; }).filter(Boolean)))]);   // (TIGERweb's "not defined" areas: Lake Michigan)
+    if (f && f.features && f.officeholders && Object.keys(DIST_LAYERS).every((k) => f.features.some((x) => x.properties.layer === k))) return f;
+    const [who, ...layers] = await Promise.all([fetch('assets/officeholders.json?v=20270102h').then((r) => r.json()),
+      ...Object.entries(DIST_LAYERS).map(([k, L]) => fetch(distUrl(L)).then((r) => r.json()).then((j) => (j.features || []).filter((x) => x.geometry).map((x) => {
+        const d = distId(k, x.properties[L[3]]);
+        if (!d || d === 'NaN' || (k === 'police' && d === '31')) return null;   // (TIGERweb's "not defined" areas: Lake Michigan; police "district" 31: land outside the districts)
+        return { type: 'Feature', geometry: x.geometry, properties: { layer: k, id: d, name: L[2] + d, ...(x.properties.crtHse ? { court: x.properties.crtHse } : {}) } }; }).filter(Boolean)).catch(() => []))]);
     layers.forEach(distColors);
     return { officeholders: who, features: layers.flat() };
   }
@@ -319,7 +329,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile, distFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270102g').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270102h').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1563,6 +1573,11 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     ilsen: { title: 'Illinois Senate districts', line: '#6b2c91', note: 'The Illinois Senate districts in the parts of the map shown (the map in force since 2022; each district whole), with each seat\'s senator.' },
     ilhouse: { title: 'Illinois House districts', line: '#8a3b12', note: 'The Illinois House of Representatives districts in the parts of the map shown (the map in force since 2022; each district whole), with each seat\'s representative.' },
     ccb: { title: 'Cook County Board districts', line: '#0f5c3a', note: 'The Cook County Board of Commissioners districts in the parts of the map shown (the map in force since December 2022), with each commissioner, sworn in December 7, 2026.' },
+    bor: { title: 'Cook County Board of Review districts', line: '#5a3e1b', note: 'The three Cook County Board of Review districts (the map in force since December 2022), with each commissioner.' },
+    police: { title: 'Police districts (District Councils)', line: '#1c3d5a', note: "The Chicago Police Department's districts in the parts of the map shown, with each district's elected three-member District Council (Community Commission for Public Safety and Accountability)." },
+    cboe: { title: 'Chicago Board of Education subdistricts', line: '#4a235a', note: 'The Chicago Board of Education subdistricts in the parts of the map shown, with each seat\'s member and the member-elect who takes office January 15, 2027.' },
+    sub: { title: 'Judicial subcircuits (Circuit Court)', line: '#3d3d3d', note: 'The Circuit Court of Cook County judicial subcircuits in the parts of the map shown; judges are elected from each subcircuit and countywide.' },
+    muni: { title: 'Circuit Court municipal districts', line: '#2f4f2f', note: "The Circuit Court of Cook County's six municipal districts (District 1 is the City of Chicago), with each district's courthouse." },
     tif: { title: 'TIF districts', line: '#1f6f6a', note: "All of the City's Tax Increment Financing districts (click one for when it was approved and when it expires)." },
   };
   const BND_PAL = ['#e6a23c', '#5aa469', '#4f86c6', '#c9608a', '#8e7cc3', '#d9534f', '#46b5b0', '#b5a642', '#9a7b5a'];
@@ -1664,26 +1679,46 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   // a ward's alderperson and office (data/wards.json), by the ward's number
   /* who holds a political district's seat (data/districts.geojson officeholders, or assets/officeholders.json): a short line for
      tooltips and legends, and the popup's rows */
-  const OFFICE_T = { cd: ['U.S. Representative', 'Rep.'], ilsen: ['State Senator', 'Sen.'], ilhouse: ['State Representative', 'Rep.'], ccb: ['Commissioner', 'Comm.'] };
+  const OFFICE_T = { cd: ['U.S. Representative', 'Rep.'], ilsen: ['State Senator', 'Sen.'], ilhouse: ['State Representative', 'Rep.'], ccb: ['Commissioner', 'Comm.'],
+    bor: ['Board of Review Commissioner', 'Comm.'], police: ['District councilors', 'Councilors:'], cboe: ['Board of Education member', 'Member'], sub: ['', ''], muni: ['', ''] };
   const PARTY = { D: 'Democrat', R: 'Republican', I: 'Independent' };
   const officeOf = (k, p) => (OFFICE && OFFICE_T[k] && OFFICE[k] ? OFFICE[k][String(p.id)] || null : null);
-  const officeShort = (k, p) => { const o = officeOf(k, p); return o && o.name ? `${OFFICE_T[k][1]} ${o.name}${o.party ? ' (' + o.party + ')' : ''}` : ''; };
+  const andList = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a.join(''));
+  // the seat's holder(s) in a short line (tooltips, legends)
+  const officeShort = (k, p) => { const o = officeOf(k, p);
+    if (k === 'muni') return p.court ? `Courthouse: ${p.court}` : '';
+    if (k === 'police') return o && o.members ? `Councilors: ${o.members.join(', ')}` : '';
+    return o && o.name ? `${OFFICE_T[k][1]} ${o.name}${o.party ? ' (' + o.party + ')' : ''}` : ''; };
+  // the seat's holder(s) in full (popups)
+  function seatHtml(k, p) {
+    const o = officeOf(k, p), b = (n) => `<b>${GL.esc(n)}</b>`;
+    if (k === 'muni') return `Circuit Court of Cook County, ${GL.esc(p.name)}${p.court ? ` · courthouse in ${GL.esc(p.court)}` : ''}`;
+    if (k === 'sub') return `Circuit Court of Cook County judges are elected from each subcircuit and countywide; <a href="https://www.cookcountycourt.org" target="_blank" rel="noopener">the court's site ↗</a> lists them`;
+    if (k === 'police') return o && o.members && o.members.length ? `Police District Council: ${andList(o.members.map(b))}${o.members.length < 3 ? ` <span class="muted">(${3 - o.members.length} seat${o.members.length === 2 ? '' : 's'} vacant)</span>` : ''}${/^https:\/\//.test(o.url || '') ? ` · <a href="${GL.esc(o.url)}" target="_blank" rel="noopener">Council page ↗</a>` : ''}` : 'Police District Council: <span class="muted">not listed</span>';
+    if (!o || !o.name) return `${OFFICE_T[k][0]}: <span class="muted">vacant or not listed</span>`;
+    let h = `${OFFICE_T[k][0]} ${b(o.name)}${o.party ? ` (${GL.esc(PARTY[o.party] || o.party)})` : ''}${o.how ? ` <span class="muted">(${GL.esc(o.how)})</span>` : ''}`;
+    if (o.next && o.next.name) h += `<div class="popup-how">${o.next.reelected ? `Re-elected; the new term begins ${GL.esc(o.next.date || '')}` : `Member-elect ${b(o.next.name)} takes office ${GL.esc(o.next.date || '')}`}</div>`;
+    if (k === 'cboe' && OFFICE.cboePres) h += `<div class="popup-how">Board President (citywide): ${GL.esc(OFFICE.cboePres.name)}${OFFICE.cboePres.next ? `; president-elect ${GL.esc(OFFICE.cboePres.next)} takes office ${GL.esc(OFFICE.cboePres.date || '')}` : ''}</div>`;
+    return h;
+  }
   function officeRows(k, p) {
     if (!OFFICE_T[k]) return [];
-    const o = officeOf(k, p); if (!o || !o.name) return [`${OFFICE_T[k][0]}: <span class="muted">vacant or not listed</span>`];
-    const rows = [`${OFFICE_T[k][0]} <b>${GL.esc(o.name)}</b>${o.party ? ` (${GL.esc(PARTY[o.party] || o.party)})` : ''}`];
+    const o = officeOf(k, p) || {}, rows = [seatHtml(k, p)];
     if (o.note) rows.push(`<i>${GL.esc(o.note)}</i>`);
     if (o.office) rows.push(`District office: ${GL.esc(o.office)}`);
-    const c = [o.phone ? `<a href="tel:${GL.esc(String(o.phone).replace(/[^\d+]/g, ''))}">${GL.esc(o.phone)}</a>` : '', /^https:\/\//.test(o.url || '') ? `<a href="${GL.esc(o.url)}" target="_blank" rel="noopener">${k === 'cd' ? 'Website' : 'Legislature page'} ↗</a>` : ''].filter(Boolean);
+    const c = [o.phone ? `<a href="tel:${GL.esc(String(o.phone).replace(/[^\d+]/g, ''))}">${GL.esc(o.phone)}</a>` : '', k !== 'police' && /^https:\/\//.test(o.url || '') ? `<a href="${GL.esc(o.url)}" target="_blank" rel="noopener">${k === 'cd' ? 'Website' : k === 'ilsen' || k === 'ilhouse' ? 'Legislature page' : 'Page'} ↗</a>` : ''].filter(Boolean);
     if (c.length) rows.push(c.join(' · '));
-    const src = OFFICE.sources && OFFICE.sources[k];
-    rows.push(`<span class="muted">${GL.esc(src || '')}${OFFICE.updated ? ` (list updated ${GL.esc(OFFICE.updated)})` : ''}</span>`);
+    const src = OFFICE && OFFICE.sources && OFFICE.sources[k];
+    if (src) rows.push(`<span class="muted">${GL.esc(src)}${OFFICE.updated ? ` (list updated ${GL.esc(OFFICE.updated)})` : ''}</span>`);
     return rows;
   }
   /* The political representation of a place (for the Political activity section of every popup): its Chicago ward and
-     alderperson, and its U.S. House, Illinois Senate, Illinois House and Cook County Board districts with who holds each seat,
-     found by where the place stands in those boundaries */
-  const REPR = [['ward', 'Chicago ward'], ['cd', 'U.S. House'], ['ilsen', 'Illinois Senate'], ['ilhouse', 'Illinois House'], ['ccb', 'Cook County Board']];
+     alderperson, police district council, school board subdistrict, U.S. House, Illinois Senate, Illinois House, Cook County Board
+     and Board of Review districts, and its Circuit Court subcircuit and municipal district, with who holds each seat, found by
+     where the place stands in those boundaries */
+  const REPR = [['ward', 'Chicago ward'], ['police', 'Police district'], ['cboe', 'Chicago Board of Education'], ['cd', 'U.S. House'], ['ilsen', 'Illinois Senate'], ['ilhouse', 'Illinois House'],
+    ['ccb', 'Cook County Board'], ['bor', 'Cook County Board of Review'], ['sub', 'Judicial subcircuit'], ['muni', 'Circuit Court district']];
+  const CITY_ONLY = { ward: 1, police: 1, cboe: 1 };
   let reprFeats = null;
   GL.reprHtml = (r) => {
     const lat = +r.LATITUDE, lon = +r.LONGITUDE;
@@ -1693,13 +1728,14 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     const row = (label, v) => `<div class="popup-row"><span class="popup-label">${GL.esc(label)}:</span> ${v}</div>`;
     return REPR.map(([k, label]) => {
       const f = r._repr[k];
-      if (!f) return row(label, `<span class="muted">${k === 'ward' ? 'outside the City of Chicago' : 'outside Cook County (not on this map)'}</span>`);
+      if (!f) return row(label, `<span class="muted">${CITY_ONLY[k] ? 'outside the City of Chicago' : 'outside Cook County (not on this map)'}</span>`);
       const p = f.properties;
       if (k === 'ward') { const w = wardOf(p);
         return row(label, `${GL.esc(p.name)}${w && w.name ? ` · Alderperson <b>${GL.esc(w.name)}</b>` : ''}${w && w.phone ? ` · <a href="tel:${GL.esc(w.phone.replace(/[^\d+]/g, ''))}">${GL.esc(w.phone)}</a>` : ''}${w && w.address ? `<div class="popup-how">Ward office: ${GL.esc(w.address)}</div>` : ''}`); }
-      const o = officeOf(k, p);
-      return row(label, `District ${GL.esc(p.id)} · ${o && o.name ? `${OFFICE_T[k][0]} <b>${GL.esc(o.name)}</b>${o.party ? ` (${GL.esc(PARTY[o.party] || o.party)})` : ''}` : '<span class="muted">seat vacant or not listed</span>'}${o && o.phone ? ` · <a href="tel:${GL.esc(String(o.phone).replace(/[^\d+]/g, ''))}">${GL.esc(o.phone)}</a>` : ''}${/^https:\/\//.test((o && o.url) || '') ? ` · <a href="${GL.esc(o.url)}" target="_blank" rel="noopener">${k === 'cd' ? 'Website' : 'Legislature page'} ↗</a>` : ''}${o && o.note ? `<div class="popup-how">${GL.esc(o.note)}</div>` : ''}`);
-    }).join('') + `<div class="popup-how">Districts: Cook County Clerk and City of Chicago maps; officeholders${OFFICE && OFFICE.updated ? ` as listed ${GL.esc(OFFICE.updated)}` : ''} (as of January 3, 2027: the 120th Congress and the 104th Illinois General Assembly; the 105th is seated January 13, 2027). Right-click an area on the map with a district background for more.</div>`;
+      if (k === 'muni') return row(label, `${GL.esc(p.name)}${p.court ? ` · courthouse in ${GL.esc(p.court)}` : ''}`);
+      const o = officeOf(k, p) || {};
+      return row(label, `${k === 'cboe' ? 'Subdistrict' : k === 'sub' ? 'Subcircuit' : 'District'} ${GL.esc(p.id)} · ${seatHtml(k, p)}${o.phone ? ` · <a href="tel:${GL.esc(String(o.phone).replace(/[^\d+]/g, ''))}">${GL.esc(o.phone)}</a>` : ''}${(k === 'cd' || k === 'ilsen' || k === 'ilhouse') && /^https:\/\//.test(o.url || '') ? ` · <a href="${GL.esc(o.url)}" target="_blank" rel="noopener">${k === 'cd' ? 'Website' : 'Legislature page'} ↗</a>` : ''}${o.note ? `<div class="popup-how">${GL.esc(o.note)}</div>` : ''}`);
+    }).join('') + `<div class="popup-how">Districts: Census Bureau, Cook County Clerk and City of Chicago maps; officeholders${OFFICE && OFFICE.updated ? ` as listed ${GL.esc(OFFICE.updated)}` : ''}, as of January 3, 2027 (the 120th Congress; the 104th Illinois General Assembly, with the 105th seated January 13; the Board of Education members elected in November take office January 15). Right-click an area on the map with a district background for more.</div>`;
   };
   const wardOf = (p) => WARDS[String(parseInt(String(p.id).replace(/\D+/g, '') || String(p.name).replace(/\D+/g, ''), 10))] || null;
   /* Population estimates (U.S. Census Bureau, American Community Survey 5-year; data/census_pop.json, from the Data Updates card):

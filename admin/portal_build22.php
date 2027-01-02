@@ -13,7 +13,10 @@
 const DIST_GIS = 'https://gis.cookcountyil.gov/traditional/rest/services/politicalBoundary/MapServer/';
 const DIST_TIGER = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_ACS2025/MapServer/';
 // U.S. House and Illinois legislative districts whole, from the Census Bureau's TIGERweb (each one reaching into Cook County); County Board: Cook County GIS
-const DIST_LAYERS = ['cd' => [54, 'Congressional District '], 'ilsen' => [56, 'State Senate District '], 'ilhouse' => [58, 'State House District '], 'ccb' => [9, 'Cook County Board District ']];
+// [source, layer or dataset, label, id field]
+const DIST_LAYERS = ['cd' => ['tiger', 54, 'Congressional District ', 'BASENAME'], 'ilsen' => ['tiger', 56, 'State Senate District ', 'BASENAME'], 'ilhouse' => ['tiger', 58, 'State House District ', 'BASENAME'],
+  'ccb' => ['cook', 9, 'Cook County Board District ', 'DISTRICT_INT'], 'bor' => ['cook', 10, 'Board of Review District ', 'DISTRICT_INT'], 'police' => ['city', '24zt-jpfn', 'Police District ', 'dist_num'],
+  'cboe' => ['cook', 28, 'School Board Subdistrict ', 'Name'], 'sub' => ['cook', 5, 'Judicial Subcircuit ', 'DISTRICT'], 'muni' => ['cook', 27, 'Municipal District ', 'distNum']];
 
 function portal_dist_get($url, $what) {
   $ch = curl_init($url);
@@ -40,6 +43,8 @@ function portal_build_districts(&$log) {
   // the officeholders: the list on the map now, else the one checked by hand
   $cur = json_decode((string) @file_get_contents(DATA_DIR . 'districts.geojson'), true);
   $who = is_array($cur) && isset($cur['officeholders']) ? $cur['officeholders'] : json_decode((string) @file_get_contents(__DIR__ . '/../assets/officeholders.json'), true);
+  $seed = json_decode((string) @file_get_contents(__DIR__ . '/../assets/officeholders.json'), true);
+  if (is_array($who) && is_array($seed)) { foreach ($seed as $sk => $sv) if (!isset($who[$sk])) $who[$sk] = $sv; $who['sources'] = ($who['sources'] ?? []) + ($seed['sources'] ?? []); }
   if (!is_array($who) || empty($who['cd'])) throw new RuntimeException('The list of officeholders (assets/officeholders.json) could not be read.');
   $changes = [];
 
@@ -80,13 +85,17 @@ function portal_build_districts(&$log) {
 
   // the boundaries (Cook County GIS)
   $feats = []; $counts = [];
-  foreach (DIST_LAYERS as $k => [$layer, $label]) {
-    $j = json_decode($k === 'ccb' ? portal_dist_get(DIST_GIS . $layer . '/query?where=1%3D1&outFields=DISTRICT_INT&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0002&geometryPrecision=5&f=geojson', 'Cook County GIS')
-      : portal_dist_get(DIST_TIGER . $layer . "/query?where=STATE%3D'17'&geometry=-88.27,41.46,-87.52,42.16&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=BASENAME&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0003&geometryPrecision=5&f=geojson", 'The Census Bureau\'s TIGERweb'), true);
+  foreach (DIST_LAYERS as $k => [$srcx, $layer, $label, $fld]) {
+    $url = $srcx === 'tiger' ? DIST_TIGER . $layer . "/query?where=STATE%3D'17'&geometry=-88.27,41.46,-87.52,42.16&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=$fld&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0003&geometryPrecision=5&f=geojson"
+      : ($srcx === 'city' ? "https://data.cityofchicago.org/resource/$layer.geojson?\$select=$fld,simplify_preserve_topology(the_geom,0.0002)%20as%20the_geom&\$limit=100"
+      : DIST_GIS . $layer . '/query?where=1%3D1&outFields=' . ($fld === 'distNum' ? 'distNum,crtHse' : $fld) . '&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0002&geometryPrecision=5&f=geojson');
+    $j = json_decode(portal_dist_get($url, ['tiger' => 'The Census Bureau\'s TIGERweb', 'city' => 'The Chicago Data Portal', 'cook' => 'Cook County GIS'][$srcx]), true);
     if (!is_array($j) || empty($j['features'])) throw new RuntimeException("No $label boundaries came back (layer $layer).");
     $fs = [];
-    foreach ($j['features'] as $f) { $d = (string) (int) ($f['properties']['DISTRICT_INT'] ?? $f['properties']['BASENAME'] ?? 0); if ($d === '0') $d = ''; if ($d === '' || empty($f['geometry'])) continue;
-      $fs[] = ['type' => 'Feature', 'geometry' => $f['geometry'], 'properties' => ['layer' => $k, 'id' => $d, 'name' => $label . $d]]; }
+    foreach ($j['features'] as $f) { $v = $f['properties'][$fld] ?? '';
+      $d = $k === 'cboe' ? strtoupper(preg_replace('/^\s*sub\s*district\s*/i', '', (string) $v)) : (string) (int) $v;
+      if ($d === '' || $d === '0' || ($k === 'police' && $d === '31') || empty($f['geometry'])) continue;
+      $fs[] = ['type' => 'Feature', 'geometry' => $f['geometry'], 'properties' => ['layer' => $k, 'id' => $d, 'name' => $label . $d] + (!empty($f['properties']['crtHse']) ? ['court' => $f['properties']['crtHse']] : [])]; }
     portal_dist_colors($fs); $feats = array_merge($feats, $fs); $counts[] = count($fs) . ' ' . strtolower(trim($label)) . 's';
   }
   $who['updated'] = date('n/j/Y');

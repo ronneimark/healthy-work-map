@@ -5,7 +5,12 @@
 "cd": "Members-elect of the 120th Congress (sworn in January 3, 2027), from the November 3, 2026 election results",
 "ilsen": "Open States (openstates.org), members of the 104th Illinois General Assembly; the 105th is seated January 13, 2027",
 "ilhouse": "Open States (openstates.org), members of the 104th Illinois General Assembly; the 105th is seated January 13, 2027",
-"ccb": "Cook County Board of Commissioners, sworn in December 7, 2026"
+"ccb": "Cook County Board of Commissioners, sworn in December 7, 2026",
+"police": "Community Commission for Public Safety and Accountability (ccpsa.chicago.gov), District Council members as of January 2, 2027; next District Council election February 2027",
+"bor": "Cook County Board of Review; commissioners sworn in December 7, 2026",
+"cboe": "Chicago Board of Education members as of January 3, 2027; members-elect from the November 3, 2026 election take office January 15, 2027",
+"sub": "Cook County Clerk (Cook County GIS)",
+"muni": "Cook County Clerk (Cook County GIS)"
 },
 "ilsen": {
 "49": {
@@ -1590,5 +1595,382 @@
 "party": "D",
 "since": ""
 }
+},
+"police": {
+"1": {
+"members": [
+"Sarah Kammerer",
+"Adrienne Johnson",
+"Jamie Brown"
+],
+"url": "https://ccpsa.chicago.gov/district-council/1st-district-council/"
+},
+"2": {
+"members": [
+"Ephraim Lee",
+"Marquinn McDonald",
+"Alexander Perez"
+],
+"url": "https://ccpsa.chicago.gov/district-council/2nd-district-council/"
+},
+"3": {
+"members": [
+"Kenya Franklin",
+"Janice Jones"
+],
+"url": "https://ccpsa.chicago.gov/district-council/3rd-district-council/"
+},
+"4": {
+"members": [
+"Lovie Bernard",
+"Gloria Jenkins",
+"Brenda Waters"
+],
+"url": "https://ccpsa.chicago.gov/district-council/4th-district-council/"
+},
+"5": {
+"members": [
+"Robert A. Mckay",
+"Thomas McMahon",
+"Ponchita Moore"
+],
+"url": "https://ccpsa.chicago.gov/district-council/5th-district-council/"
+},
+"6": {
+"members": [
+"David Boykin",
+"Aisha Humphries",
+"Ciera Whitaker"
+],
+"url": "https://ccpsa.chicago.gov/district-council/6th-district-council/"
+},
+"7": {
+"members": [
+"Teresa Chandler",
+"Dion McGill",
+"Joseph Williams"
+],
+"url": "https://ccpsa.chicago.gov/district-council/7th-district-council/"
+},
+"8": {
+"members": [
+"Jason Huff",
+"Al Cacciottolo",
+"Mark Hamberlin"
+],
+"url": "https://ccpsa.chicago.gov/district-council/8th-district-council/"
+},
+"9": {
+"members": [
+"Carlos Sanchez",
+"Denise E. McBroom",
+"Erin Vogel"
+],
+"url": "https://ccpsa.chicago.gov/district-council/9th-district-council/"
+},
+"10": {
+"members": [
+"Kiisha Smith",
+"Elianne Bahena",
+"Rosemarie Dominguez"
+],
+"url": "https://ccpsa.chicago.gov/district-council/10th-district-council/"
+},
+"11": {
+"members": [
+"Bryan Ramson, Jr.",
+"Jocelyn Woodards",
+"Alees Edwards"
+],
+"url": "https://ccpsa.chicago.gov/district-council/11th-district-council/"
+},
+"12": {
+"members": [
+"Leonardo Quintero",
+"Michelle D. Page"
+],
+"url": "https://ccpsa.chicago.gov/district-council/12th-district-council/"
+},
+"14": {
+"members": [
+"Ashley Vargas",
+"David Orlikoff",
+"Christopher Laurent"
+],
+"url": "https://ccpsa.chicago.gov/district-council/14th-district-council/"
+},
+"15": {
+"members": [
+"Arewa Najm Ekua",
+"Carmelita Earls",
+"Deondre Rutues"
+],
+"url": "https://ccpsa.chicago.gov/district-council/15th-district-council/"
+},
+"16": {
+"members": [
+"Daniel Martin",
+"Colleen Murphy",
+"Colleen Mary Dillon"
+],
+"url": "https://ccpsa.chicago.gov/district-council/16th-district-council/"
+},
+"17": {
+"members": [
+"Luis Bermudez",
+"Elizabeth Rochford",
+"Anthony Tamez"
+],
+"url": "https://ccpsa.chicago.gov/district-council/17th-district-council/"
+},
+"18": {
+"members": [
+"Brad Kessler",
+"Karen Kane",
+"Robert Johnson"
+],
+"url": "https://ccpsa.chicago.gov/district-council/18th-district-council/"
+},
+"19": {
+"members": [
+"Maurilio Garcia",
+"Sam Schoenburg",
+"Jennifer Schaffer"
+],
+"url": "https://ccpsa.chicago.gov/district-council/19th-district-council/"
+},
+"20": {
+"members": [
+"Anna Rubin",
+"Darrell Dacres",
+"Deirdre O’Connor"
+],
+"url": "https://ccpsa.chicago.gov/district-council/20th-district-council/"
+},
+"22": {
+"members": [
+"Patrick Kennedy",
+"Carisa Parker",
+"Lee Bielecki"
+],
+"url": "https://ccpsa.chicago.gov/district-council/22nd-district-council/"
+},
+"24": {
+"members": [
+"Veronica Arreola",
+"Marilyn Pagan-Banks",
+"Keola Jean-Joseph"
+],
+"url": "https://ccpsa.chicago.gov/district-council/24th-district-council/"
+},
+"25": {
+"members": [
+"Jacob Arena",
+"Angelica P. Green"
+],
+"url": "https://ccpsa.chicago.gov/district-council/25th-district-council/"
+}
+},
+"bor": {
+"1": {
+"name": "George A. Cardenas",
+"party": "D"
+},
+"2": {
+"name": "Liz Nicholson",
+"party": "D",
+"since": "2026-12-07"
+},
+"3": {
+"name": "Larry R. Rogers, Jr.",
+"party": "D"
+}
+},
+"cboe": {
+"1A": {
+"name": "Ed Bannon",
+"how": "appointed",
+"next": {
+"name": "Margie B. Luczak",
+"date": "January 15, 2027",
+"reelected": false
+}
+},
+"1B": {
+"name": "Jenni Custer",
+"how": "elected",
+"next": {
+"name": "Claudia Peralta",
+"date": "January 15, 2027",
+"reelected": false
+}
+},
+"2A": {
+"name": "Ebony DeBerry",
+"how": "elected",
+"next": {
+"name": "Ebony DeBerry",
+"date": "January 15, 2027",
+"reelected": true
+}
+},
+"2B": {
+"name": "Debby Pope",
+"how": "appointed",
+"next": {
+"name": "Debby Pope",
+"date": "January 15, 2027",
+"reelected": true
+}
+},
+"3A": {
+"name": "Norma Rios-Sierra",
+"how": "appointed",
+"next": {
+"name": "Norma Rios Sierra",
+"date": "January 15, 2027",
+"reelected": true
+}
+},
+"3B": {
+"name": "Carlos Rivas",
+"how": "elected",
+"next": {
+"name": "Jason Dónes",
+"date": "January 15, 2027",
+"reelected": false
+}
+},
+"4A": {
+"name": "Karen Zaccor",
+"how": "appointed",
+"next": {
+"name": "Karen Zaccor",
+"date": "January 15, 2027",
+"reelected": true
+}
+},
+"4B": {
+"name": "Ellen Rosenfeld",
+"how": "elected",
+"next": {
+"name": "Ellen Rosenfeld",
+"date": "January 15, 2027",
+"reelected": true
+}
+},
+"5A": {
+"name": "Jitu Brown",
+"how": "elected",
+"next": {
+"name": "LaPamela Williams",
+"date": "January 15, 2027",
+"reelected": false
+}
+},
+"5B": {
+"name": "Michilla Blaise",
+"how": "appointed",
+"next": {
+"name": "Michilla \"Kyla\" Blaise",
+"date": "January 15, 2027",
+"reelected": true
+}
+},
+"6A": {
+"name": "Anusha Thotakura",
+"how": "appointed",
+"next": {
+"name": "Isaiah White",
+"date": "January 15, 2027",
+"reelected": false
+}
+},
+"6B": {
+"name": "Jessica Biggs",
+"how": "elected",
+"next": {
+"name": "Brittany B. Kimble",
+"date": "January 15, 2027",
+"reelected": false
+}
+},
+"7A": {
+"name": "Emma Lozano",
+"how": "appointed",
+"next": {
+"name": "Emma Lozano",
+"date": "January 15, 2027",
+"reelected": true
+}
+},
+"7B": {
+"name": "Yesenia Lopez",
+"how": "elected",
+"next": {
+"name": "Yesenia Lopez",
+"date": "January 15, 2027",
+"reelected": true
+}
+},
+"8A": {
+"name": "Angel Gutierrez",
+"how": "elected",
+"next": {
+"name": "Angel Gutierrez",
+"date": "January 15, 2027",
+"reelected": true
+}
+},
+"8B": {
+"name": "Cydney Wallace",
+"how": "appointed",
+"next": {
+"name": "Juan Ignacio Gonzalez",
+"date": "January 15, 2027",
+"reelected": false
+}
+},
+"9A": {
+"name": "Ángel Vélez",
+"how": "appointed",
+"next": {
+"name": "Brittany R. Bailey Preston",
+"date": "January 15, 2027",
+"reelected": false
+}
+},
+"9B": {
+"name": "Therese Boyle",
+"how": "elected",
+"next": {
+"name": "Therese Boyle",
+"date": "January 15, 2027",
+"reelected": true
+}
+},
+"10A": {
+"name": "Che Smith",
+"how": "elected",
+"next": {
+"name": "Che \"Rhymefest\" Smith",
+"date": "January 15, 2027",
+"reelected": true
+}
+},
+"10B": {
+"name": "Connie Anderson",
+"how": "appointed",
+"next": {
+"name": "Connie Anderson",
+"date": "January 15, 2027",
+"reelected": true
+}
+}
+},
+"cboePres": {
+"name": "Sean Harden (appointed)",
+"next": "Jessica Biggs",
+"date": "January 15, 2027"
 }
 }
