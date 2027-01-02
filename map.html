@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270102a">
+<link rel="stylesheet" href="assets/style.css?v=20270102b">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270102a"></script>
+<script src="assets/common.js?v=20270102b"></script>
 <script>
 (async function () {
   'use strict';
@@ -313,7 +313,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile, distFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270102a').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270102b').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1658,6 +1658,27 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     rows.push(`<span class="muted">${GL.esc(src || '')}${OFFICE.updated ? ` (list updated ${GL.esc(OFFICE.updated)})` : ''}</span>`);
     return rows;
   }
+  /* The political representation of a place (for the Political activity section of every popup): its Chicago ward and
+     alderperson, and its U.S. House, Illinois Senate, Illinois House and Cook County Board districts with who holds each seat,
+     found by where the place stands in those boundaries */
+  const REPR = [['ward', 'Chicago ward'], ['cd', 'U.S. House'], ['ilsen', 'Illinois Senate'], ['ilhouse', 'Illinois House'], ['ccb', 'Cook County Board']];
+  let reprFeats = null;
+  GL.reprHtml = (r) => {
+    const lat = +r.LATITUDE, lon = +r.LONGITUDE;
+    if (!bndGeo || !isFinite(lat) || !isFinite(lon) || !lat) return '<div class="popup-row muted">No location on record, so the districts are not known.</div>';
+    if (!reprFeats) reprFeats = bndGeo.features.filter((f) => REPR.some(([k]) => k === f.properties.layer)).map((f) => { const b = L.geoJSON(f).getBounds(); return [f, b.getSouth(), b.getWest(), b.getNorth(), b.getEast()]; });
+    if (!r._repr) r._repr = Object.fromEntries(REPR.map(([k]) => [k, (reprFeats.find(([f, s, w, n, e]) => f.properties.layer === k && lat >= s && lat <= n && lon >= w && lon <= e && inGeom(f.geometry, lat, lon)) || [])[0] || null]));
+    const row = (label, v) => `<div class="popup-row"><span class="popup-label">${GL.esc(label)}:</span> ${v}</div>`;
+    return REPR.map(([k, label]) => {
+      const f = r._repr[k];
+      if (!f) return row(label, `<span class="muted">${k === 'ward' ? 'outside the City of Chicago' : 'outside Cook County (not on this map)'}</span>`);
+      const p = f.properties;
+      if (k === 'ward') { const w = wardOf(p);
+        return row(label, `${GL.esc(p.name)}${w && w.name ? ` · Alderperson <b>${GL.esc(w.name)}</b>` : ''}${w && w.phone ? ` · <a href="tel:${GL.esc(w.phone.replace(/[^\d+]/g, ''))}">${GL.esc(w.phone)}</a>` : ''}${w && w.address ? `<div class="popup-how">Ward office: ${GL.esc(w.address)}</div>` : ''}`); }
+      const o = officeOf(k, p);
+      return row(label, `District ${GL.esc(p.id)} · ${o && o.name ? `${OFFICE_T[k][0]} <b>${GL.esc(o.name)}</b>${o.party ? ` (${GL.esc(PARTY[o.party] || o.party)})` : ''}` : '<span class="muted">seat vacant or not listed</span>'}${o && o.phone ? ` · <a href="tel:${GL.esc(String(o.phone).replace(/[^\d+]/g, ''))}">${GL.esc(o.phone)}</a>` : ''}${/^https:\/\//.test((o && o.url) || '') ? ` · <a href="${GL.esc(o.url)}" target="_blank" rel="noopener">${k === 'cd' ? 'Website' : 'Legislature page'} ↗</a>` : ''}${o && o.note ? `<div class="popup-how">${GL.esc(o.note)}</div>` : ''}`);
+    }).join('') + `<div class="popup-how">Districts: Cook County Clerk and City of Chicago maps; officeholders${OFFICE && OFFICE.updated ? ` as listed ${GL.esc(OFFICE.updated)}` : ''} (as of January 3, 2027: the 120th Congress and the 104th Illinois General Assembly; the 105th is seated January 13, 2027). Right-click an area on the map with a district background for more.</div>`;
+  };
   const wardOf = (p) => WARDS[String(parseInt(String(p.id).replace(/\D+/g, '') || String(p.name).replace(/\D+/g, ''), 10))] || null;
   /* Population estimates (U.S. Census Bureau, American Community Survey 5-year; data/census_pop.json, from the Data Updates card):
      ZIP codes straight from the survey, with each yearly release back to 2011; community areas, wards and neighborhoods added up
@@ -2952,7 +2973,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
   }
   // the other data sources in three groups, each under its own heading (in the lower window)
   const DATA_GROUPS = [['Business Licenses', ['lic', 'pl', 'mc']], ['City Services', ['cs']], ['Labor and Employment Relations', ['nlrb', 'lr', 'wh', 'hr', 'dt', 'dq', 'ea', 'wn', 'fw']], ['Community and Worker Health', ['envE', 'envC', 'envI', 'envP', 'os', 'it', 'wc', 'si', 'nh', 'bv', 'bp', 'ep', 'tr', 'sv', 'as', 'fd']],
-    ['Grants', ['sb', 'tf', 'cd', 'tw', 'nf', 'sg', 'ed', 'ca', 'pp']], ['Contracts', ['cc', 'py', 'ka', 'kc', 'sk', 'ua', 'cf']], ['Property Taxes and Ownership', ['pt', 'tx', 'eo', 'cl']], ['Lobbying and contributions', ['lb', 'sl', 'pc', 'fc']], ['News', ['nw']], ['Licensed business databases (team only)', ['da', 'mg']]];
+    ['Grants', ['sb', 'tf', 'cd', 'tw', 'nf', 'sg', 'ed', 'ca', 'pp']], ['Contracts', ['cc', 'py', 'ka', 'kc', 'sk', 'ua', 'cf']], ['Property Taxes and Ownership', ['pt', 'tx', 'eo', 'cl']], ['Political Activity', ['lb', 'sl', 'pc', 'fc']], ['News', ['nw']], ['Licensed business databases (team only)', ['da', 'mg']]];
   function groupDataSources() {
     const pane = $('legend-data'); if (!pane) return;
     DATA_GROUPS.forEach(([label, keys]) => {
@@ -3031,7 +3052,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     ['tx', 'Tax-Exempt Property (County)', ['txY', 'txO', 'txG'], anyOf('txY'), { recent: true }, null, 'a parcel exempt in a tax year in the past 24 months', ''],
     ['eo', 'Tax-Exempt Organizations (IRS)', ['eoK'], anyOf('eoK'), null, { big: true }, '', 'a labor union, employee benefit fund, workforce program or rights group'],
     ['cl', 'City-Owned Land (City)', ['clS', 'clO'], anyOf('clS'), { recent: true }, { big: true }, 'a parcel the City acquired or sold in the past 24 months', 'a City office: a City department\'s place on land the City owns now'],
-    ['Lobbying and contributions'],
+    ['Political Activity'],
     ['lb', 'Lobbyists (City)', ['lbY', 'lbN'], anyOf('lbY'), { recent: true }, { big: true }, 'lobbyists registered for a year ending in the past 24 months', '3 or more of its own lobbyists registered for a year ending in the past 24 months'],
     ['fc', 'Federal Campaign Contributions', ['fcY', 'fcT', 'fcR'], anyOf('fcY'), { recent: true }, { big: true }, 'a contribution in the past 24 months', '$10,000 or more given in the past 24 months (by calendar year)'],
     ['sl', 'Lobbying Entities (State)', ['slY', 'slN'], anyOf('slY'), { recent: true }, { big: true }, 'registered for 2025 or 2026', 'registered every year, 2022 to 2026'],

@@ -16,7 +16,6 @@
     ['Licenses and owners'],
     ['Business licenses', 'City of Chicago, Department of Business Affairs and Consumer Protection', [C('r5kz-chrr')], 'licenses', M.lic],
     ['Business owners', 'City of Chicago, Department of Business Affairs and Consumer Protection', [C('ezma-pppn')], 'owners', M.portal],
-    ['Ward alderpersons', 'City of Chicago, City Council', [C('htai-wnw4')], 'wards', M.portal],
     ['Contracts and payments'],
     ['City contracts', 'City of Chicago, Department of Procurement Services', [C('rsxa-ify5')], 'contracts', M.portal],
     ['City payments (vouchers paid)', 'City of Chicago, Department of Finance (Comptroller)', [C('pkr3-4xv7')], 'pay', M.portal],
@@ -25,7 +24,6 @@
     ['Cook County awarded contracts and amendments', 'Cook County, Office of the Chief Procurement Officer', [K('qh8j-6k63')], 'county_awards', M.portal],
     ['EDGE tax credit agreements', 'Illinois Department of Commerce and Economic Opportunity', [['https://dceo.illinois.gov/expandrelocate/incentives/edgeagreements.html', 'dceo.illinois.gov EDGE Agreements (the page\'s table data, JSON)']], 'edge', M.portal],
     ['State incentive progress reports (Corporate Accountability for Tax Expenditures Act)', 'Illinois Department of Commerce and Economic Opportunity', [['https://dceoapps.ildceo.net/ilcorpacct/corpacct/ProgressReport.aspx', 'dceoapps.ildceo.net (no API: the list of reports and one PDF a report, read by the server)']], 'dceoca', 'Read from DCEO\'s site by the server on the data updates page (team); reviewed, then accepted'],
-    ['Political districts and officeholders (U.S. House, Illinois Senate and House, Cook County Board)', 'Cook County Clerk (Cook County GIS); Open States; congress-legislators', [['https://gis.cookcountyil.gov/traditional/rest/services/politicalBoundary/MapServer', 'Cook County GIS politicalBoundary map service'], ['https://open.pluralpolicy.com/data/', 'Open States current legislators (Illinois)'], ['https://github.com/unitedstates/congress-legislators', 'congress-legislators (U.S. House)']], 'districts', M.portal],
     ['Population (American Community Survey 5-year estimates)', 'U.S. Census Bureau', [['https://www.census.gov/programs-surveys/acs', 'Census Data API (ACS 5-year, table B01003) and TIGERweb block group centers']], 'census', M.portal],
     ['Jobs and workplaces by ZIP code (Where Workers Work)', 'Illinois Department of Employment Security', [['https://ides.illinois.gov/resources/labor-market-information/where-workers-work.html', 'ides.illinois.gov Where Workers Work (no API: a yearly ZIP of spreadsheets, read in the browser)']], 'ideswww', M.upload],
     ['Motor carrier registrations (Company Census File)', 'U.S. Department of Transportation, Federal Motor Carrier Safety Administration', ['https://data.transportation.gov/resource/az4n-8mr2.json'], 'fmcsa', M.portal],
@@ -73,7 +71,9 @@
     ['Union-avoidance consultant reports (Form LM-20)', 'U.S. Department of Labor, OLMS (via Labor Data, labordata.bunkum.us)', [['https://labordata.bunkum.us/lm20', 'labordata.bunkum.us/lm20 (Datasette JSON API)']], 'lm20', 'Downloaded on the Data Updates page (administrator), reviewed and accepted; each download gets every Chicago filing again']
     ['Layoff and closing notices (Illinois WARN Act)', 'Illinois Department of Commerce and Economic Opportunity', [['https://www.illinoisworknet.com/LayoffRecovery/Pages/IllinoisWARNData.aspx', 'Illinois workNet layoff data (Excel export, city set to Chicago)']], 'warn', 'Exported from Illinois workNet, uploaded on the data updates page (team), reviewed and accepted; each upload adds to the notices already on the map']
     ['Union representation petitions', 'National Labor Relations Board', [['https://www.nlrb.gov/search/case', 'nlrb.gov case search (no API)']], 'nlrb', M.team],
-    ['Lobbying and contributions'],
+    ['Political Activity'],
+    ['Ward alderpersons', 'City of Chicago, City Council', [C('htai-wnw4')], 'wards', M.portal],
+    ['Political districts and officeholders (U.S. House, Illinois Senate and House, Cook County Board)', 'Cook County Clerk (Cook County GIS); Open States; congress-legislators', [['https://gis.cookcountyil.gov/traditional/rest/services/politicalBoundary/MapServer', 'Cook County GIS politicalBoundary map service'], ['https://open.pluralpolicy.com/data/', 'Open States current legislators (Illinois)'], ['https://github.com/unitedstates/congress-legislators', 'congress-legislators (U.S. House)']], 'districts', M.portal],
     ['City lobbyists', 'City of Chicago, Board of Ethics', [C('tq3e-t5yq')], 'lobby', M.portal],
     ['State lobbying entities', 'Illinois Secretary of State, Index Department', [['', 'No API: the Secretary of State\'s list of active lobbying entities']], 'slobby', M.file],
     ['Political contributions (IL)', 'Illinois State Board of Elections', [['https://www.elections.il.gov/', 'elections.il.gov (no API: campaign disclosure downloads)']], 'pol', M.upload],

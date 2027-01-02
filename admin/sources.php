@@ -223,13 +223,13 @@ function src_list($k, $open) { $CS = portal_card_sources($k); ?>
 <?php
 // the sources in the order of the map's filters and popups, under the same headings (any source not named here goes last)
 $SRC_GROUPS = [
-  'Business details' => ['owners', 'idfpr', 'fmcsa', 'ideswww', 'census', 'irs', 'wards', 'districts', 'citysvc'],
+  'Business details' => ['owners', 'idfpr', 'fmcsa', 'ideswww', 'census', 'irs', 'citysvc'],
   'Labor and Employment Relations' => ['nlrb', 'whd', 'ihrc', 'warn', 'visa', 'lm20', 'dtla', 'idoldebar', 'idolpea'],
   'Community and Worker Health' => ['env', 'osha', 'ita', 'itac', 'sir', 'iwcc', 'idphnh', 'bldg', 'permits', 'echo', 'tri', 'asb', 'food', 'sr311'],
   'Grants' => ['sbif', 'tif', 'tifworks', 'nof', 'cdg', 'stgrants', 'dceoca', 'edge', 'ppp'],
   'Contracts' => ['contracts', 'pay', 'county_awards', 'county', 'stcontracts', 'usasp', 'cert'],
   'Property Taxes and Ownership' => ['pta', 'taxex', 'parcels', 'delinq', 'cityland'],
-  'Lobbying and Contributions' => ['lobby', 'slobby', 'pol', 'fedc'],
+  'Political Activity' => ['lobby', 'slobby', 'pol', 'fedc', 'wards', 'districts'],
   'Licensed business databases (team only)' => ['axle', 'mergent'],
 ];
 $named = array_merge(...array_values($SRC_GROUPS));
