@@ -1451,3 +1451,8 @@ body.zip-both .www-zip-label { border-color: #1f5f8b; box-shadow: 0 0 0 2px rgba
 .zip-tabs button.on { background: #fff; color: #222; border-color: #e3ddd2; }
 .zip-tabs button[data-tab="jobs"].on { box-shadow: inset 0 3px 0 #1f5f8b; }
 .zip-tabs button[data-tab^="lic-"].on { box-shadow: inset 0 3px 0 #5b3a8c; }
+/* jobs by ZIP code: the change since a chosen year */
+.www-key { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; font-size: 11.5px; font-weight: 400; color: #555; }
+.www-key i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 1px solid #1f5f8b; }
+.www-key i.dn { background: #c0392b; } .www-key i.up { background: #1e8449; margin-left: 4px; }
+.www-t .www-chg { background: #fbfaf7; } .www-t .www-chg.up { color: #1e6b3a; } .www-t .www-chg.dn { color: #a5281b; }
