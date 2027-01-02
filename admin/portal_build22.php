@@ -27,7 +27,7 @@ function portal_dist_colors(array &$feats) {
   $pal = ['#e6a23c', '#5aa469', '#4f86c6', '#c9608a', '#8e7cc3', '#d9534f', '#46b5b0', '#b5a642', '#9a7b5a'];
   $cells = []; $nb = [];
   foreach ($feats as $i => $f) { $g = $f['geometry']; $polys = $g['type'] === 'Polygon' ? [$g['coordinates']] : $g['coordinates'];
-    foreach ($polys as $p) foreach ($p[0] as $c) $cells[round($c[0], 3) . ',' . round($c[1], 3)][$i] = 1; }
+    foreach ($polys as $p) foreach ($p[0] as $c) $cells[round($c[0], 2) . ',' . round($c[1], 2)][$i] = 1; }
   foreach ($cells as $ids) { $ids = array_keys($ids); foreach ($ids as $a) foreach ($ids as $b) if ($a !== $b) $nb[$a][$b] = 1; }
   $order = array_keys($feats); usort($order, fn($a, $b) => count($nb[$b] ?? []) <=> count($nb[$a] ?? []));
   $col = [];
