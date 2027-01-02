@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20270101ad">
+<link rel="stylesheet" href="assets/style.css?v=20270101ae">
 </head>
 <body>
 <nav class="skip-links" aria-label="Skip links">
@@ -193,7 +193,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
-<script src="assets/common.js?v=20270101ad"></script>
+<script src="assets/common.js?v=20270101ae"></script>
 <script>
 (async function () {
   'use strict';
@@ -288,7 +288,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     [data, areasGeo, bndGeo, otherAreasGeo, wardsFile] = await Promise.all([
       GL.loadData({ early: earlyOk ? showEarly : null }),
       fetch('data/community_areas.geojson').then((r) => r.ok ? r.json() : null).catch(() => null),
-      fetch('data/boundaries.geojson?v=20270101ad').then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('data/boundaries.geojson?v=20270101ae').then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('data/community_areas_other.geojson?v=20261129').then((r) => r.ok ? r.json() : null).catch(() => null),
       // each ward's alderperson and ward office (City Ward Offices; refreshed on the data updates page)
       fetch('data/wards.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
@@ -1847,7 +1847,10 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
       try { wwwData = await GL.fetchRetry('admin/data.php?f=ideswww', { credentials: 'same-origin' }).then((r) => r.json()); } catch (e) { wwwData = null; }
       if (!wwwData || !wwwReports().length) { alertIdfpr('The jobs by ZIP code are not on the map yet. An administrator can add them from Data Updates (Jobs and workplaces by ZIP code).'); const c = $('chk-ideswww'); if (c) c.checked = false; wwwData = null; return; }
       wwwYear = String(wwwReports()[0].year || wwwAllYears().pop());
-      const ys0 = wwwAllYears().filter((y) => y !== wwwYear); wwwBase = ys0.includes(String(+wwwYear - 5)) ? String(+wwwYear - 5) : (ys0[0] || wwwYear);   // (five years back, or the earliest year)
+      // the year to compare with, at first: the latest year with its report on the map at least five years back (so the change by
+      // industry shows too); else five years back; else the earliest year
+      const ys0 = wwwAllYears().filter((y) => y !== wwwYear), reps0 = wwwReports().map((r) => String(r.year)).filter((y) => y !== wwwYear && +y <= +wwwYear - 5).sort();
+      wwwBase = reps0.length ? reps0[reps0.length - 1] : ys0.includes(String(+wwwYear - 5)) ? String(+wwwYear - 5) : (ys0[0] || wwwYear);
     }
     if (!map.getPane('wwwPane')) map.createPane('wwwPane').style.zIndex = 612;   // (above the place markers, under the licensee circles; only the ring takes clicks)
     if (!map.getPane('idfprLabels')) { const lp = map.createPane('idfprLabels'); lp.style.zIndex = 640; lp.style.pointerEvents = 'none'; }
