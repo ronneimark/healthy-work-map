@@ -291,7 +291,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     const f = await fetch('data/districts.geojson', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     if (f && f.features && f.officeholders) return f;
     const gis = 'https://gis.cookcountyil.gov/traditional/rest/services/politicalBoundary/MapServer/';
-    const [who, ...layers] = await Promise.all([fetch('assets/officeholders.json?v=20270102a').then((r) => r.json()),
+    const [who, ...layers] = await Promise.all([fetch('assets/officeholders.json?v=20270102b').then((r) => r.json()),
       ...Object.entries(DIST_LAYERS).map(([k, [id, label]]) => fetch(`${gis}${id}/query?where=1%3D1&outFields=DISTRICT_INT&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0002&geometryPrecision=5&f=geojson`)
         .then((r) => r.json()).then((j) => (j.features || []).filter((x) => x.geometry).map((x) => ({ type: 'Feature', geometry: x.geometry,
           properties: { layer: k, id: String(x.properties.DISTRICT_INT), name: label + x.properties.DISTRICT_INT } }))))]);
@@ -1650,6 +1650,7 @@ window.addEventListener('unhandledrejection', function (e) { window.glFail('Page
     if (!OFFICE_T[k]) return [];
     const o = officeOf(k, p); if (!o || !o.name) return [`${OFFICE_T[k][0]}: <span class="muted">vacant or not listed</span>`];
     const rows = [`${OFFICE_T[k][0]} <b>${GL.esc(o.name)}</b>${o.party ? ` (${GL.esc(PARTY[o.party] || o.party)})` : ''}`];
+    if (o.note) rows.push(`<i>${GL.esc(o.note)}</i>`);
     if (o.office) rows.push(`District office: ${GL.esc(o.office)}`);
     const c = [o.phone ? `<a href="tel:${GL.esc(String(o.phone).replace(/[^\d+]/g, ''))}">${GL.esc(o.phone)}</a>` : '', /^https:\/\//.test(o.url || '') ? `<a href="${GL.esc(o.url)}" target="_blank" rel="noopener">${k === 'cd' ? 'Website' : 'Legislature page'} ↗</a>` : ''].filter(Boolean);
     if (c.length) rows.push(c.join(' · '));
